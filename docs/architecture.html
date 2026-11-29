@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="noedit 项目架构：模块分层、事件循环、文档模型、渲染与 POSIX 平台边界。">
+  <meta name="theme-color" content="#173d29">
+  <title>项目架构 · noedit</title>
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+  <script src="assets/search-index.js" defer></script>
+  <script src="assets/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="index.html" aria-label="noedit 文档首页"><span class="brand-mark"><svg width="22" height="22" viewBox="0 0 64 64" aria-hidden="true"><path d="M18 17h17c7 0 12 4 12 10 0 4-2 7-6 8l7 12H37l-6-11h-3v11H18V17Zm10 8v6h6c2 0 3-1 3-3s-1-3-3-3h-6Z" fill="currentColor"/></svg></span>noedit<span class="brand-dot">.</span></a>
+      <nav class="header-nav" aria-label="主导航"><a href="getting-started.html">快速开始</a><a href="keybindings.html">快捷键</a><a href="architecture.html" aria-current="page">架构</a><a href="development.html">开发</a></nav>
+      <div class="header-actions">
+        <button class="search-trigger" type="button" data-search-open aria-label="搜索文档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><span>搜索文档</span><kbd>/</kbd></button>
+        <button class="icon-button" id="theme-toggle" type="button" aria-label="切换到深色主题" title="切换到深色主题"><svg class="theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg><svg class="theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 15.3A8.5 8.5 0 0 1 8.7 4a8.5 8.5 0 1 0 11.3 11.3Z"/></svg></button>
+        <a class="icon-button" href="https://github.com/lizongying/noedit" aria-label="GitHub 仓库" title="GitHub 仓库"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.77-.24.77-.54v-2.1c-3.13.68-3.79-1.33-3.79-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.68.08-.68 1.13.08 1.72 1.16 1.72 1.16 1 1.72 2.63 1.22 3.27.93.1-.73.39-1.22.71-1.5-2.5-.29-5.13-1.25-5.13-5.55 0-1.23.44-2.23 1.16-3.02-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.1 1.15a10.8 10.8 0 0 1 5.64 0c2.15-1.46 3.09-1.15 3.09-1.15.61 1.55.23 2.7.11 2.98a4.35 4.35 0 0 1 1.16 3.02c0 4.31-2.63 5.26-5.14 5.54.4.35.76 1.04.76 2.1v3.11c0 .3.2.65.77.54A11.2 11.2 0 0 0 12 .8Z"/></svg></a>
+        <button class="icon-button menu-button" id="menu-toggle" type="button" aria-label="打开文档导航" aria-expanded="false" aria-controls="sidebar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+      </div>
+    </div>
+  </header>
+
+  <div class="docs-layout">
+    <nav class="sidebar" id="sidebar" aria-label="文档导航">
+      <div class="sidebar-group"><p class="sidebar-title">入门</p><a href="getting-started.html">快速开始</a><a href="keybindings.html">快捷键</a></div>
+      <div class="sidebar-group"><p class="sidebar-title">进阶</p><a href="safety.html">安全与限制</a></div>
+      <div class="sidebar-group"><p class="sidebar-title">开发</p><a href="architecture.html" aria-current="page">项目架构</a><a href="development.html">开发与测试</a></div>
+      <div class="sidebar-footer"><a href="https://github.com/lizongying/noedit/releases/latest">最新版本 v0.1.0 ↗</a><br><a href="https://github.com/lizongying/noedit/issues">报告问题 ↗</a></div>
+    </nav>
+
+    <main id="main">
+      <article>
+        <p class="eyebrow">开发 · 设计</p>
+        <h1>项目架构</h1>
+        <p class="lead">noedit 将业务逻辑保留在 Nolang 层，把 termios、poll、signal、文件原子操作等平台能力集中到一个 POSIX C 边界。核心模块围绕纯文档模型组织，便于独立测试。</p>
+
+        <h2 id="layers">分层设计</h2>
+        <div class="code-block"><div class="code-label">模块关系</div><pre><code>┌─────────────────────────────────────────┐
+│ main.no               CLI 与唯一事件循环   │
+├─────────────────────────────────────────┤
+│ editor.no              标签、提示、交互编排 │
+│         ┌───────────────┼───────────────┐ │
+│         ▼               ▼               ▼ │
+│   model/buffer.no   tui/input.no   render/   │
+│   文档与撤销历史     增量输入解码      renderer │
+│   查找与替换         键位与鼠标布局     网格与 diff│
+│         └───────────────┼───────────────┘ │
+│                         ▼                 │
+│                    io/files.no            │
+│                    安全加载与保存            │
+├─────────────────────────────────────────┤
+│ platform/terminal_posix.c + terminal.no   │
+│             唯一直接访问 POSIX API 的边界    │
+└─────────────────────────────────────────┘</code></pre></div>
+        <div class="grid-2">
+          <div class="card"><span class="card-number">01 / 应用编排</span><h3>editor</h3><p>维护标签和当前文档，把键鼠事件转换为编辑命令，处理提示、帮助和保存流程。</p></div>
+          <div class="card"><span class="card-number">02 / 文档模型</span><h3>buffer</h3><p>管理 UTF-8 文本、码点坐标、选区、操作级历史、查找替换和外部修改指纹。</p></div>
+          <div class="card"><span class="card-number">03 / 终端交互</span><h3>tui + render</h3><p>有界解码输入，将可视行映射到网格，再生成带样式的行并只输出变化部分。</p></div>
+          <div class="card"><span class="card-number">04 / 平台边界</span><h3>platform + io</h3><p>集中处理终端控制与 POSIX 文件语义，为业务层提供可测试的 Nolang 接口。</p></div>
+        </div>
+
+        <h2 id="event-loop">事件循环</h2>
+        <p><code>main.no</code> 是唯一的交互事件循环，按以下顺序处理一轮工作：</p>
+        <ol>
+          <li>解析命令行参数，检查 stdin/stdout 是否为 TTY，并拒绝 <code>TERM=dumb</code>。</li>
+          <li>初始化编辑器、打开启动文件，进入终端原始模式与 alternate screen。</li>
+          <li>等待输入，单次最多读取 4096 字节，并交给有界增量输入解码器。</li>
+          <li>解析键鼠、粘贴、resize、焦点和信号事件；单轮最多处理 4096 个事件。</li>
+          <li>由编辑器更新文档、选区、标签或提示状态，再生成下一帧。</li>
+          <li>退出循环后统一离开 alternate screen 并恢复终端状态。</li>
+        </ol>
+        <div class="note"><strong>生命周期约束</strong><p>进入终端交互后，所有退出路径都必须经过 <code>terminal.leave-screen</code> 和 <code>terminal.leave</code>。测试保存、信号和错误路径时，应同时确认终端恢复。</p></div>
+
+        <h2 id="buffer">文档模型与坐标</h2>
+        <p><code>buffer.no</code> 使用 UTF-8 字节存储文本，但对外编辑坐标按 Unicode 码点计算。行元数据采用惰性构建，避免每次击键都重新扫描整篇文档。</p>
+        <ul>
+          <li>撤销与重做以操作级历史记录，而不是简单保存整篇文本快照。</li>
+          <li>选区和光标以码点坐标表达，避免把多字节字符拆成半个字符。</li>
+          <li>查找与替换按字面量匹配，并受当前大小写选项控制。</li>
+          <li>加载后捕获文件元数据与内容哈希，用于保存前的外部修改检测。</li>
+        </ul>
+
+        <h2 id="layout">输入、布局与渲染</h2>
+        <h3>输入解码</h3><p><code>tui/input.no</code> 有界缓存输入分片，识别控制序列、功能键、鼠标事件、bracketed paste 与 resize。 Escape 序列可能跨读取分片到达，因此需要保留增量解析状态。</p>
+        <h3>可视行</h3><p><code>tui/layout.no</code> 负责软换行、水平裁剪和码点到终端列的映射。长行按字节游标线性扫描，避免反复通过码点下标定位，防止性能退化。</p>
+        <h3>差异渲染</h3><p><code>render/renderer.no</code> 将编辑器状态转换为纯网格行，比较上一帧，并输出发生变化的单元格。真彩色、256 色和无彩色模式共享同一套网格语义。</p>
+
+        <h2 id="code-map">代码地图</h2>
+        <div class="table-wrap"><table><thead><tr><th>路径</th><th>职责</th></tr></thead><tbody>
+          <tr><td><code>noedit/main.no</code></td><td>CLI、环境配置、终端生命周期和事件循环</td></tr>
+          <tr><td><code>noedit/lib.no</code></td><td>稳定的测试导出与公共模块入口</td></tr>
+          <tr><td><code>noedit/src/editor.no</code></td><td>标签、键鼠分发、提示、命令栏与交互编排</td></tr>
+          <tr><td><code>noedit/src/model/buffer.no</code></td><td>UTF-8 文档、选区、历史、搜索和文件指纹</td></tr>
+          <tr><td><code>noedit/src/tui/input.no</code></td><td>有界增量输入解码</td></tr>
+          <tr><td><code>noedit/src/tui/keymap.no</code></td><td>默认非模态键位到编辑命令的映射</td></tr>
+          <tr><td><code>noedit/src/tui/mouse.no</code></td><td>鼠标事件与选择状态</td></tr>
+          <tr><td><code>noedit/src/tui/layout.no</code></td><td>可视行、软换行和水平区域映射</td></tr>
+          <tr><td><code>noedit/src/render/renderer.no</code></td><td>纯网格行、上一帧 diff、ANSI 样式与控制字符</td></tr>
+          <tr><td><code>noedit/src/io/files.no</code></td><td>安全加载、保存错误映射与文件结果</td></tr>
+          <tr><td><code>noedit/src/platform/terminal_posix.c</code></td><td>唯一直接调用 termios、poll、signal、stat、fsync 等 API 的位置</td></tr>
+          <tr><td><code>noedit/src/platform/terminal.no</code></td><td>POSIX 平台能力的 Nolang 封装</td></tr>
+          <tr><td><code>noedit/tests/</code></td><td>独立语言测试与 Python PTY 集成测试</td></tr>
+        </tbody></table></div>
+
+        <h2 id="boundaries">关键设计边界</h2>
+        <ul>
+          <li><strong>单一事件循环：</strong>不在业务模块中创建并发循环或后台协程。</li>
+          <li><strong>平台集中：</strong>平台常量与直接系统调用不得散落到普通 <code>.no</code> 文件。</li>
+          <li><strong>模型优先：</strong>文档操作与渲染解耦，核心行为可在无终端环境下验证。</li>
+          <li><strong>安全失败：</strong>文件类型、编码、硬链接或扩展属性无法安全处理时，保守拒绝并要求另存为。</li>
+          <li><strong>线性扫描：</strong>长行布局按字节游标推进，不用嵌套码点下标反复定位。</li>
+        </ul>
+
+        <nav class="page-nav" aria-label="翻页"><a href="keybindings.html"><span>上一页</span>快捷键</a><a href="development.html"><span>下一页</span>开发与测试</a></nav>
+      </article>
+    </main>
+
+    <aside class="toc" aria-label="本页目录"><p class="toc-title">本页目录</p><a href="#layers">分层设计</a><a href="#event-loop">事件循环</a><a href="#buffer">文档模型</a><a href="#layout">输入与渲染</a><a href="#code-map">代码地图</a><a href="#boundaries">设计边界</a></aside>
+  </div>
+
+  <footer class="site-footer"><div class="footer-inner"><div><span class="footer-brand">noedit.</span> 基于 Nolang 构建</div><nav class="footer-links" aria-label="页脚导航"><a href="getting-started.html">文档</a><a href="keybindings.html">快捷键</a><a href="https://github.com/lizongying/noedit/releases/latest">下载</a><a href="https://github.com/lizongying/noedit/issues">反馈</a></nav></div></footer>
+  <dialog class="search-dialog" id="search-dialog" aria-label="搜索文档"><div class="search-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><input id="search-input" type="search" placeholder="搜索快捷键、保存、架构…" autocomplete="off" aria-label="搜索关键词"><button class="search-close" id="search-close" type="button" aria-label="关闭搜索">×</button></div><div class="search-results" id="search-results" aria-live="polite"></div><div class="search-footer"><span><kbd>Enter</kbd> 打开结果</span><span><kbd>Esc</kbd> 关闭</span><span><kbd>/</kbd> 或 <kbd>Ctrl K</kbd> 搜索</span></div></dialog>
+</body>
+</html>

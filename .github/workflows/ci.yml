@@ -24,6 +24,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Validate documentation
+        run: python3 scripts/check-docs.py
+
       - name: Set up Nolang
         uses: lizongying/nolang/.github/actions/setup-nolang@v0.4.40
         with:

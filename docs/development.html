@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="noedit 开发指南：构建、格式检查、vet、单元测试、PTY 集成、基准、CI 与发布。">
+  <meta name="theme-color" content="#173d29">
+  <title>开发与测试 · noedit</title>
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+  <script src="assets/search-index.js" defer></script>
+  <script src="assets/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="index.html" aria-label="noedit 文档首页"><span class="brand-mark"><svg width="22" height="22" viewBox="0 0 64 64" aria-hidden="true"><path d="M18 17h17c7 0 12 4 12 10 0 4-2 7-6 8l7 12H37l-6-11h-3v11H18V17Zm10 8v6h6c2 0 3-1 3-3s-1-3-3-3h-6Z" fill="currentColor"/></svg></span>noedit<span class="brand-dot">.</span></a>
+      <nav class="header-nav" aria-label="主导航"><a href="getting-started.html">快速开始</a><a href="keybindings.html">快捷键</a><a href="architecture.html">架构</a><a href="development.html" aria-current="page">开发</a></nav>
+      <div class="header-actions">
+        <button class="search-trigger" type="button" data-search-open aria-label="搜索文档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><span>搜索文档</span><kbd>/</kbd></button>
+        <button class="icon-button" id="theme-toggle" type="button" aria-label="切换到深色主题" title="切换到深色主题"><svg class="theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg><svg class="theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 15.3A8.5 8.5 0 0 1 8.7 4a8.5 8.5 0 1 0 11.3 11.3Z"/></svg></button>
+        <a class="icon-button" href="https://github.com/lizongying/noedit" aria-label="GitHub 仓库" title="GitHub 仓库"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.77-.24.77-.54v-2.1c-3.13.68-3.79-1.33-3.79-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.68.08-.68 1.13.08 1.72 1.16 1.72 1.16 1 1.72 2.63 1.22 3.27.93.1-.73.39-1.22.71-1.5-2.5-.29-5.13-1.25-5.13-5.55 0-1.23.44-2.23 1.16-3.02-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.1 1.15a10.8 10.8 0 0 1 5.64 0c2.15-1.46 3.09-1.15 3.09-1.15.61 1.55.23 2.7.11 2.98a4.35 4.35 0 0 1 1.16 3.02c0 4.31-2.63 5.26-5.14 5.54.4.35.76 1.04.76 2.1v3.11c0 .3.2.65.77.54A11.2 11.2 0 0 0 12 .8Z"/></svg></a>
+        <button class="icon-button menu-button" id="menu-toggle" type="button" aria-label="打开文档导航" aria-expanded="false" aria-controls="sidebar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+      </div>
+    </div>
+  </header>
+
+  <div class="docs-layout">
+    <nav class="sidebar" id="sidebar" aria-label="文档导航">
+      <div class="sidebar-group"><p class="sidebar-title">入门</p><a href="getting-started.html">快速开始</a><a href="keybindings.html">快捷键</a></div>
+      <div class="sidebar-group"><p class="sidebar-title">进阶</p><a href="safety.html">安全与限制</a></div>
+      <div class="sidebar-group"><p class="sidebar-title">开发</p><a href="architecture.html">项目架构</a><a href="development.html" aria-current="page">开发与测试</a></div>
+      <div class="sidebar-footer"><a href="https://github.com/lizongying/noedit/releases/latest">最新版本 v0.1.0 ↗</a><br><a href="https://github.com/lizongying/noedit/issues">报告问题 ↗</a></div>
+    </nav>
+
+    <main id="main">
+      <article>
+        <p class="eyebrow">开发 · 验证</p>
+        <h1>开发与测试</h1>
+        <p class="lead">项目使用 Makefile 统一日常构建与验证入口。修改 C 边界后先做严格编译检查，再运行完整测试；不要只验证单独的语言模块。</p>
+
+        <h2 id="setup">准备工具链</h2>
+        <ul>
+          <li>与 <code>noedit/package.noml</code> 的 <code>compiler.version</code> 匹配的 Nolang 工具链。</li>
+          <li>macOS 使用 <code>clang</code>；Linux 本地构建可使用系统 C 编译器。</li>
+          <li>发布交叉编译使用 Zig 0.16.0。</li>
+          <li>PTY 集成测试使用 Python 3 标准库，无第三方 Python 依赖。</li>
+        </ul>
+        <p>CI 使用 <code>lizongying/nolang/.github/actions/setup-nolang@v0.4.40</code> 安装 embedded 版本；修改工具链版本时应同步检查工作流和包清单。</p>
+
+        <h2 id="commands">常用命令</h2>
+        <div class="table-wrap"><table><thead><tr><th>命令</th><th>作用</th></tr></thead><tbody>
+          <tr><td><code>make build</code></td><td>编译 C 边界并构建 <code>tmp/noedit</code></td></tr>
+          <tr><td><code>make test</code></td><td>构建并运行全部语言测试与 PTY 集成测试</td></tr>
+          <tr><td><code>make vet</code></td><td>在包目录运行 <code>no vet --strict</code></td></tr>
+          <tr><td><code>make fmt</code></td><td>使用 <code>no fmt -w noedit</code> 格式化 Nolang 代码</td></tr>
+          <tr><td><code>make bench</code></td><td>运行默认基准矩阵</td></tr>
+          <tr><td><code>make bench BENCH_ARGS=--large</code></td><td>运行完整大文件基准矩阵</td></tr>
+          <tr><td><code>sh scripts/dev.sh file.txt</code></td><td>构建并直接启动编辑器</td></tr>
+          <tr><td><code>no run noedit</code></td><td>直接通过 Nolang 构建运行</td></tr>
+        </tbody></table></div>
+        <p><code>no fmt</code> 是 <code>.no</code> 与 <code>.noml</code> 风格的唯一权威。Nolang 中 <code>;</code> 是行注释，每条语句独占一行，缩进为 4 空格。</p>
+
+        <h2 id="direct-build">直接构建与链接路径</h2>
+        <p><code>package.noml</code> 的 <code>compiler.link-libs</code> 只声明平台库名 <code>noedit_platform</code>。直接调用 <code>no test</code>、<code>no build</code> 或 <code>no run</code> 时，需要把构建出的静态库目录加入链接器搜索路径：</p>
+        <div class="code-block"><div class="code-label">Shell</div><button class="copy-button" type="button" aria-label="复制代码"><svg class="copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg><span class="copied">已复制</span></button><pre><code>cd noedit
+LIBRARY_PATH=../tmp/build${LIBRARY_PATH:+:$LIBRARY_PATH} \
+  ../tmp/nolang-v0.4.40/bin/no test</code></pre></div>
+        <p>日常验收优先使用 <code>make test</code>。<code>scripts/test.sh</code> 与 <code>scripts/cc.sh</code> 会自动处理静态库和链接器路径；直接构建也可使用 <code>no build -cc scripts/cc.sh ...</code>。</p>
+
+        <h2 id="c-boundary">C 边界验证</h2>
+        <p><code>noedit/src/platform/terminal_posix.c</code> 是唯一允许直接使用 termios、poll、signal、stat、mkstemp、fsync、rename 和 xattr 的位置。修改后先运行：</p>
+        <div class="code-block"><div class="code-label">严格编译检查</div><button class="copy-button" type="button" aria-label="复制代码"><svg class="copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg><span class="copied">已复制</span></button><pre><code>clang -std=c11 -Wall -Wextra -Werror \
+  -c noedit/src/platform/terminal_posix.c \
+  -o tmp/terminal_posix-check.o</code></pre></div>
+        <p>然后运行 <code>make test</code>。平台常量不得散落到普通 <code>.no</code> 文件，业务层禁止手写 <code>free</code>、字符串索引赋值和裸指针逻辑。</p>
+
+        <h2 id="testing">测试策略</h2>
+        <h3>语言单元测试</h3>
+        <p><code>noedit/tests/*.no</code> 由 <code>scripts/test.sh</code> 逐个独立构建并运行，覆盖文档模型、历史、输入、布局、鼠标、渲染、保存、搜索与 Unicode。公共断言位于 <code>noedit/testutil/harness.no</code>。</p>
+        <p>测试必须更新通过/失败计数，并在失败时以非零退出码结束。新增行为应同时添加能够区分旧行为与新行为的测试。</p>
+        <h3>PTY 集成测试</h3>
+        <p><code>noedit/tests/pty/test_tui.py</code> 只使用 Python 标准库，在伪终端中驱动真实二进制，覆盖：</p>
+        <ul>
+          <li>编辑保存、鼠标、括号粘贴、resize、焦点与标签切换。</li>
+          <li>信号退出、终端恢复、非 TTY 和 <code>TERM=dumb</code>。</li>
+          <li>鼠标关闭、控制字符可视化。</li>
+          <li>保存冲突、另存为覆盖确认和超过 64 MiB 文件的加载确认。</li>
+        </ul>
+        <p>运行指定二进制的 PTY 测试：</p>
+        <div class="code-block"><div class="code-label">Shell</div><button class="copy-button" type="button" aria-label="复制代码"><svg class="copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg><span class="copied">已复制</span></button><pre><code>make build
+python3 noedit/tests/pty/test_tui.py tmp/noedit</code></pre></div>
+
+        <h2 id="ci-release">持续集成与发布</h2>
+        <div class="grid-2">
+          <div class="card"><h3>CI</h3><p>推送 <code>main</code>、Pull Request 或手动运行时，在 Ubuntu 与 macOS 上执行格式检查、严格 vet、完整测试和基准。</p></div>
+          <div class="card"><h3>Release</h3><p>推送 <code>v*</code> tag 时先完成跨平台测试，再构建四个平台/架构目标并发布 GitHub Release。</p></div>
+        </div>
+        <div class="table-wrap"><table><thead><tr><th>构建目标</th><th>工具链</th></tr></thead><tbody>
+          <tr><td><code>linux/amd64</code>、<code>linux/arm64</code></td><td>Ubuntu + Zig 0.16.0</td></tr>
+          <tr><td><code>darwin/amd64</code>、<code>darwin/arm64</code></td><td>macOS + clang</td></tr>
+        </tbody></table></div>
+        <p>发布流程校验产物文件名、生成 <code>checksums-sha256.txt</code>，并把 tag 版本号注入二进制。本地复现：</p>
+        <div class="code-block"><div class="code-label">发布构建</div><button class="copy-button" type="button" aria-label="复制代码"><svg class="copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg><span class="copied">已复制</span></button><pre><code>NO=/path/to/no scripts/ci-build-targets.sh dist v0.1.0 \
+  linux/amd64 linux/arm64 darwin/amd64 darwin/arm64</code></pre></div>
+
+        <h2 id="docs">文档站开发</h2>
+        <p><code>docs/</code> 是零外部依赖的静态站点，使用相对路径，可同时在本地根路径和 GitHub Pages 项目路径 <code>/noedit/</code> 下工作。</p>
+        <div class="code-block"><div class="code-label">本地预览与检查</div><button class="copy-button" type="button" aria-label="复制代码"><svg class="copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg><span class="copied">已复制</span></button><pre><code>python3 scripts/check-docs.py
+sh scripts/preview-docs.sh
+<span class="code-comment"># 浏览器打开 http://localhost:8000</span></code></pre></div>
+        <ul>
+          <li>通用样式与交互位于 <code>docs/assets/style.css</code> 和 <code>docs/assets/app.js</code>。</li>
+          <li>搜索条目位于 <code>docs/assets/search-index.js</code>；新增文档后应添加对应条目。</li>
+          <li>所有内部链接使用相对路径，避免写死 Pages 域名。</li>
+          <li><code>.github/workflows/pages.yml</code> 在推送 <code>main</code> 或手动运行时发布 <code>docs/</code>。</li>
+        </ul>
+        <div class="note"><strong>启用 Pages</strong><p>在仓库 Settings → Pages 中将 Source 设置为 <strong>GitHub Actions</strong>。首次发布后，文档地址为 <a href="https://lizongying.github.io/noedit/">lizongying.github.io/noedit/</a>。</p></div>
+
+        <nav class="page-nav" aria-label="翻页"><a href="architecture.html"><span>上一页</span>项目架构</a><a href="getting-started.html"><span>返回</span>快速开始</a></nav>
+      </article>
+    </main>
+
+    <aside class="toc" aria-label="本页目录"><p class="toc-title">本页目录</p><a href="#setup">工具链</a><a href="#commands">常用命令</a><a href="#direct-build">直接构建</a><a href="#c-boundary">C 边界</a><a href="#testing">测试策略</a><a href="#ci-release">CI 与发布</a><a href="#docs">文档站开发</a></aside>
+  </div>
+
+  <footer class="site-footer"><div class="footer-inner"><div><span class="footer-brand">noedit.</span> 基于 Nolang 构建</div><nav class="footer-links" aria-label="页脚导航"><a href="getting-started.html">文档</a><a href="keybindings.html">快捷键</a><a href="https://github.com/lizongying/noedit/releases/latest">下载</a><a href="https://github.com/lizongying/noedit/issues">反馈</a></nav></div></footer>
+  <dialog class="search-dialog" id="search-dialog" aria-label="搜索文档"><div class="search-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><input id="search-input" type="search" placeholder="搜索快捷键、保存、架构…" autocomplete="off" aria-label="搜索关键词"><button class="search-close" id="search-close" type="button" aria-label="关闭搜索">×</button></div><div class="search-results" id="search-results" aria-live="polite"></div><div class="search-footer"><span><kbd>Enter</kbd> 打开结果</span><span><kbd>Esc</kbd> 关闭</span><span><kbd>/</kbd> 或 <kbd>Ctrl K</kbd> 搜索</span></div></dialog>
+</body>
+</html>

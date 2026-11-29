@@ -1,10 +1,13 @@
 # noedit
 
 [![CI](https://github.com/lizongying/noedit/actions/workflows/ci.yml/badge.svg)](https://github.com/lizongying/noedit/actions/workflows/ci.yml)
+[![Docs](https://img.shields.io/badge/docs-GitHub%20Pages-147a47)](https://lizongying.github.io/noedit/)
 
 noedit 是一个基于 Nolang 的现代终端 TUI 编辑器。它对标 micro，采用非模态交互，键盘为主、鼠标为辅，可在本地终端和 SSH 会话中直接运行。
 
 首版支持 macOS/Linux 的 UTF-8 终端，不提供 GUI、内嵌 SSH/SFTP 或内嵌终端。
+
+完整文档见 [noedit Docs](https://lizongying.github.io/noedit/)。
 
 ## 功能
 
@@ -34,6 +37,7 @@ sh scripts/dev.sh --help
 - 推送 `main`、提交 Pull Request 或手动运行时，CI 在 Ubuntu 和 macOS 上执行格式检查、严格 vet、完整测试和基准。
 - 推送 `v*` tag 时，Release 工作流先执行跨平台测试，再构建 Linux/macOS 的 amd64/arm64 二进制，并发布 GitHub Release 与 `checksums-sha256.txt`。
 - 发布构建使用 Linux + Zig 交叉编译和 macOS + clang；tag 版本号会自动注入二进制。
+- `docs/` 变更推送到 `main` 后，Pages 工作流会校验页面、资源、内部链接和搜索索引，并自动部署文档站。
 
 本地复现发布构建：
 
@@ -41,6 +45,17 @@ sh scripts/dev.sh --help
 NO=/path/to/no scripts/ci-build-targets.sh dist v0.1.0 \
   linux/amd64 linux/arm64 darwin/amd64 darwin/arm64
 ```
+
+## 文档站
+
+`docs/` 是零外部依赖的静态文档站，支持响应式布局、深色主题、本地搜索和代码复制。
+
+```sh
+python3 scripts/check-docs.py  # 校验链接、锚点、资源与搜索索引
+sh scripts/preview-docs.sh    # 在 http://localhost:8000 预览
+```
+
+仓库 Settings → Pages 的 Source 需设置为 **GitHub Actions**。所有站内链接均使用相对路径，同时兼容本地预览和 `https://lizongying.github.io/noedit/`。
 
 ## 运行
 

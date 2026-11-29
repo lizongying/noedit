@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="noedit 默认快捷键、鼠标操作与命令栏完整参考。">
+  <meta name="theme-color" content="#173d29">
+  <title>快捷键 · noedit</title>
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+  <script src="assets/search-index.js" defer></script>
+  <script src="assets/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="index.html" aria-label="noedit 文档首页"><span class="brand-mark"><svg width="22" height="22" viewBox="0 0 64 64" aria-hidden="true"><path d="M18 17h17c7 0 12 4 12 10 0 4-2 7-6 8l7 12H37l-6-11h-3v11H18V17Zm10 8v6h6c2 0 3-1 3-3s-1-3-3-3h-6Z" fill="currentColor"/></svg></span>noedit<span class="brand-dot">.</span></a>
+      <nav class="header-nav" aria-label="主导航"><a href="getting-started.html">快速开始</a><a href="keybindings.html" aria-current="page">快捷键</a><a href="architecture.html">架构</a><a href="development.html">开发</a></nav>
+      <div class="header-actions">
+        <button class="search-trigger" type="button" data-search-open aria-label="搜索文档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><span>搜索文档</span><kbd>/</kbd></button>
+        <button class="icon-button" id="theme-toggle" type="button" aria-label="切换到深色主题" title="切换到深色主题"><svg class="theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg><svg class="theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 15.3A8.5 8.5 0 0 1 8.7 4a8.5 8.5 0 1 0 11.3 11.3Z"/></svg></button>
+        <a class="icon-button" href="https://github.com/lizongying/noedit" aria-label="GitHub 仓库" title="GitHub 仓库"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.77-.24.77-.54v-2.1c-3.13.68-3.79-1.33-3.79-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.68.08-.68 1.13.08 1.72 1.16 1.72 1.16 1 1.72 2.63 1.22 3.27.93.1-.73.39-1.22.71-1.5-2.5-.29-5.13-1.25-5.13-5.55 0-1.23.44-2.23 1.16-3.02-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.1 1.15a10.8 10.8 0 0 1 5.64 0c2.15-1.46 3.09-1.15 3.09-1.15.61 1.55.23 2.7.11 2.98a4.35 4.35 0 0 1 1.16 3.02c0 4.31-2.63 5.26-5.14 5.54.4.35.76 1.04.76 2.1v3.11c0 .3.2.65.77.54A11.2 11.2 0 0 0 12 .8Z"/></svg></a>
+        <button class="icon-button menu-button" id="menu-toggle" type="button" aria-label="打开文档导航" aria-expanded="false" aria-controls="sidebar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+      </div>
+    </div>
+  </header>
+
+  <div class="docs-layout">
+    <nav class="sidebar" id="sidebar" aria-label="文档导航">
+      <div class="sidebar-group"><p class="sidebar-title">入门</p><a href="getting-started.html">快速开始</a><a href="keybindings.html" aria-current="page">快捷键</a></div>
+      <div class="sidebar-group"><p class="sidebar-title">进阶</p><a href="safety.html">安全与限制</a></div>
+      <div class="sidebar-group"><p class="sidebar-title">开发</p><a href="architecture.html">项目架构</a><a href="development.html">开发与测试</a></div>
+      <div class="sidebar-footer"><a href="https://github.com/lizongying/noedit/releases/latest">最新版本 v0.1.0 ↗</a><br><a href="https://github.com/lizongying/noedit/issues">报告问题 ↗</a></div>
+    </nav>
+
+    <main id="main">
+      <article>
+        <p class="eyebrow">使用指南</p>
+        <h1>快捷键</h1>
+        <p class="lead">noedit 采用非模态交互：直接输入即可编辑，不需要在 Normal 与 Insert 模式间切换。默认键位在 <code>src/tui/keymap.no</code> 中统一定义。</p>
+        <div class="note"><strong>随时查看</strong><p>在编辑器内按 <kbd>Ctrl-G</kbd> 打开帮助浮层，再按 <kbd>Esc</kbd> 或 <kbd>Ctrl-G</kbd> 关闭。</p></div>
+
+        <h2 id="files">文件与标签</h2>
+        <div class="table-wrap"><table><thead><tr><th>快捷键</th><th>功能</th><th>说明</th></tr></thead><tbody>
+          <tr><td class="keys-cell"><kbd>Ctrl-S</kbd></td><td>保存</td><td>新文件会提示输入路径；已有文件执行安全检查与原子保存。</td></tr>
+          <tr><td class="keys-cell"><kbd>Ctrl-O</kbd></td><td>打开</td><td>显示路径输入栏，确认后打开新标签。</td></tr>
+          <tr><td class="keys-cell"><kbd>Ctrl-N</kbd></td><td>新建</td><td>创建空白标签。</td></tr>
+          <tr><td class="keys-cell"><kbd>Ctrl-W</kbd></td><td>关闭标签</td><td>关闭当前标签；有未保存修改时会要求确认。</td></tr>
+          <tr><td class="keys-cell"><kbd>Ctrl-Q</kbd></td><td>请求关闭</td><td>关闭当前标签；最后一个标签时请求退出。</td></tr>
+          <tr><td class="keys-cell"><kbd>Ctrl-Tab</kbd></td><td>下一个标签</td><td>循环切换到下一个标签。</td></tr>
+          <tr><td class="keys-cell"><kbd>Ctrl-Shift-Tab</kbd></td><td>上一个标签</td><td>循环切换到上一个标签。</td></tr>
+        </tbody></table></div>
+
+        <h2 id="editing">编辑、移动与选区</h2>
+        <div class="table-wrap"><table><thead><tr><th>快捷键</th><th>功能</th></tr></thead><tbody>
+          <tr><td class="keys-cell"><kbd>Enter</kbd></td><td>插入换行</td></tr>
+          <tr><td class="keys-cell"><kbd>Tab</kbd></td><td>插入 Tab；默认显示宽度为 4</td></tr>
+          <tr><td class="keys-cell"><kbd>Backspace</kbd></td><td>删除光标前的字符</td></tr>
+          <tr><td class="keys-cell"><kbd>Delete</kbd></td><td>删除光标处的字符</td></tr>
+          <tr><td class="keys-cell"><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></td><td>按 Unicode 码点移动光标</td></tr>
+          <tr><td class="keys-cell"><kbd>Home</kbd> <kbd>End</kbd></td><td>移动到行首 / 行尾</td></tr>
+          <tr><td class="keys-cell"><kbd>PageUp</kbd> <kbd>PageDown</kbd></td><td>翻页</td></tr>
+          <tr><td class="keys-cell"><kbd>Shift</kbd> + 方向键 / <kbd>Home</kbd> / <kbd>End</kbd></td><td>扩展或收缩选区</td></tr>
+          <tr><td class="keys-cell"><kbd>Ctrl-A</kbd></td><td>全选当前文档</td></tr>
+          <tr><td class="keys-cell"><kbd>Ctrl-Z</kbd> / <kbd>Ctrl-Y</kbd></td><td>撤销 / 重做</td></tr>
+          <tr><td class="keys-cell"><kbd>Ctrl-C</kbd> / <kbd>Ctrl-X</kbd> / <kbd>Ctrl-V</kbd></td><td>内部复制 / 剪切 / 粘贴</td></tr>
+          <tr><td class="keys-cell"><kbd>Esc</kbd></td><td>清除选区、关闭帮助或取消当前提示</td></tr>
+        </tbody></table></div>
+        <p>复制与剪切使用编辑器内部剪贴板，不依赖操作系统的全局剪贴板。终端使用 bracketed paste 时，多行粘贴会作为一次输入处理。</p>
+
+        <h2 id="search">查找与替换</h2>
+        <div class="table-wrap"><table><thead><tr><th>快捷键</th><th>功能</th><th>说明</th></tr></thead><tbody>
+          <tr><td class="keys-cell"><kbd>Ctrl-F</kbd></td><td>查找</td><td>打开查找输入栏；输入内容后按 Enter 查找。</td></tr>
+          <tr><td class="keys-cell"><kbd>Ctrl-H</kbd></td><td>替换</td><td>打开替换输入栏，可继续执行全部替换。</td></tr>
+          <tr><td class="keys-cell"><kbd>F3</kbd></td><td>下一个匹配</td><td>使用当前查找文本继续搜索。</td></tr>
+          <tr><td class="keys-cell"><kbd>Shift-F3</kbd></td><td>上一个匹配</td><td>反向查找。</td></tr>
+          <tr><td class="keys-cell"><kbd>Ctrl-E</kbd> → <code>icase</code></td><td>切换大小写</td><td>在大小写敏感与不敏感之间切换。</td></tr>
+        </tbody></table></div>
+        <p>当前搜索按字面量匹配，不使用正则表达式。全部替换会记录为可撤销的操作。</p>
+
+        <h2 id="commands">命令栏</h2>
+        <p>按 <kbd>Ctrl-E</kbd> 打开命令栏，输入命令后按 <kbd>Enter</kbd> 执行，按 <kbd>Esc</kbd> 取消。命令名区分大小写，当前使用小写形式。</p>
+        <div class="table-wrap"><table><thead><tr><th>命令</th><th>功能</th><th>参数</th></tr></thead><tbody>
+          <tr><td><code>save</code></td><td>保存当前文件</td><td>无</td></tr>
+          <tr><td><code>saveas</code></td><td>另存为</td><td>可选路径；也可在后续提示中输入</td></tr>
+          <tr><td><code>open</code></td><td>打开文件</td><td>可选路径；无参数时显示输入栏</td></tr>
+          <tr><td><code>new</code></td><td>新建空白标签</td><td>无</td></tr>
+          <tr><td><code>reload</code></td><td>重新加载当前文件</td><td>无；立即用磁盘内容替换，未保存修改会丢失</td></tr>
+          <tr><td><code>quit</code></td><td>请求关闭当前标签或退出</td><td>无</td></tr>
+          <tr><td><code>find</code></td><td>查找并跳转到匹配</td><td>查找文本</td></tr>
+          <tr><td><code>replace</code></td><td>替换当前文件中的全部匹配</td><td>查找文本、替换文本</td></tr>
+          <tr><td><code>wrap</code></td><td>切换软换行</td><td>无</td></tr>
+          <tr><td><code>numbers</code></td><td>切换行号</td><td>无</td></tr>
+          <tr><td><code>mouse</code></td><td>切换鼠标设置</td><td>无；重新启动后生效</td></tr>
+          <tr><td><code>icase</code></td><td>切换查找大小写敏感性</td><td>无</td></tr>
+        </tbody></table></div>
+        <div class="code-block"><div class="code-label">示例</div><button class="copy-button" type="button" aria-label="复制代码"><svg class="copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg><span class="copied">已复制</span></button><pre><code><span class="code-comment"># Ctrl-E 后输入</span>
+find TODO
+replace TODO DONE
+wrap
+numbers
+icase</code></pre></div>
+        <div class="warning"><strong>命令参数限制</strong><p>命令栏当前按空格分词，不支持引号或转义。包含空格的路径建议使用 <kbd>Ctrl-O</kbd> / <kbd>Ctrl-S</kbd> 的输入栏，或启动时传入文件参数。</p></div>
+
+        <h2 id="prompts">提示与确认</h2>
+        <div class="table-wrap"><table><thead><tr><th>按键</th><th>功能</th></tr></thead><tbody>
+          <tr><td class="keys-cell"><kbd>Enter</kbd></td><td>提交当前输入或确认</td></tr>
+          <tr><td class="keys-cell"><kbd>Esc</kbd></td><td>取消提示并返回编辑器</td></tr>
+          <tr><td class="keys-cell"><kbd>Ctrl-A</kbd></td><td>清空提示输入栏</td></tr>
+          <tr><td class="keys-cell"><kbd>Y</kbd> / <kbd>N</kbd></td><td>确认 / 取消退出、覆盖或大文件加载提示</td></tr>
+        </tbody></table></div>
+
+        <h2 id="mouse">鼠标操作</h2>
+        <p>默认启用 SGR <code>1006</code> 与 <code>1002</code> 拖动协议。可用 <code>--mouse=off</code> 或 <code>NOEDIT_MOUSE=off</code> 关闭。</p>
+        <div class="table-wrap"><table><thead><tr><th>操作</th><th>功能</th></tr></thead><tbody>
+          <tr><td>单击</td><td>定位光标</td></tr>
+          <tr><td>拖动</td><td>选择文本范围</td></tr>
+          <tr><td>双击</td><td>选择单词</td></tr>
+          <tr><td>三击</td><td>选择整行</td></tr>
+          <tr><td>滚轮</td><td>滚动当前文档</td></tr>
+          <tr><td>点击标签</td><td>切换当前文件</td></tr>
+        </tbody></table></div>
+        <p>终端常用 <code>Shift</code> 进行原生选择，可能与鼠标拖动冲突。所有鼠标操作都有等价键盘路径。</p>
+
+        <nav class="page-nav" aria-label="翻页"><a href="getting-started.html"><span>上一页</span>快速开始</a><a href="safety.html"><span>下一页</span>安全与限制</a></nav>
+      </article>
+    </main>
+
+    <aside class="toc" aria-label="本页目录"><p class="toc-title">本页目录</p><a href="#files">文件与标签</a><a href="#editing">编辑与选区</a><a href="#search">查找与替换</a><a href="#commands">命令栏</a><a href="#prompts">提示与确认</a><a href="#mouse">鼠标</a></aside>
+  </div>
+
+  <footer class="site-footer"><div class="footer-inner"><div><span class="footer-brand">noedit.</span> 基于 Nolang 构建</div><nav class="footer-links" aria-label="页脚导航"><a href="getting-started.html">文档</a><a href="keybindings.html">快捷键</a><a href="https://github.com/lizongying/noedit/releases/latest">下载</a><a href="https://github.com/lizongying/noedit/issues">反馈</a></nav></div></footer>
+  <dialog class="search-dialog" id="search-dialog" aria-label="搜索文档"><div class="search-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><input id="search-input" type="search" placeholder="搜索快捷键、保存、架构…" autocomplete="off" aria-label="搜索关键词"><button class="search-close" id="search-close" type="button" aria-label="关闭搜索">×</button></div><div class="search-results" id="search-results" aria-live="polite"></div><div class="search-footer"><span><kbd>Enter</kbd> 打开结果</span><span><kbd>Esc</kbd> 关闭</span><span><kbd>/</kbd> 或 <kbd>Ctrl K</kbd> 搜索</span></div></dialog>
+</body>
+</html>

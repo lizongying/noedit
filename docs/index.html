@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="noedit 是基于 Nolang 的现代非模态终端编辑器，支持 macOS/Linux、多标签、UTF-8、鼠标与安全保存。">
+  <meta name="theme-color" content="#173d29">
+  <title>noedit — 现代终端编辑器</title>
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+  <script src="assets/search-index.js" defer></script>
+  <script src="assets/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="index.html" aria-label="noedit 文档首页">
+        <span class="brand-mark"><svg width="22" height="22" viewBox="0 0 64 64" aria-hidden="true"><path d="M18 17h17c7 0 12 4 12 10 0 4-2 7-6 8l7 12H37l-6-11h-3v11H18V17Zm10 8v6h6c2 0 3-1 3-3s-1-3-3-3h-6Z" fill="currentColor"/></svg></span>
+        noedit<span class="brand-dot">.</span>
+      </a>
+      <nav class="header-nav" aria-label="主导航">
+        <a href="getting-started.html">快速开始</a>
+        <a href="keybindings.html">快捷键</a>
+        <a href="architecture.html">架构</a>
+        <a href="development.html">开发</a>
+      </nav>
+      <div class="header-actions">
+        <button class="search-trigger" type="button" data-search-open aria-label="搜索文档">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg>
+          <span>搜索文档</span><kbd>/</kbd>
+        </button>
+        <button class="icon-button" id="theme-toggle" type="button" aria-label="切换到深色主题" title="切换到深色主题">
+          <svg class="theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+          <svg class="theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 15.3A8.5 8.5 0 0 1 8.7 4a8.5 8.5 0 1 0 11.3 11.3Z"/></svg>
+        </button>
+        <a class="icon-button" href="https://github.com/lizongying/noedit" aria-label="GitHub 仓库" title="GitHub 仓库">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.77-.24.77-.54v-2.1c-3.13.68-3.79-1.33-3.79-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.68.08-.68 1.13.08 1.72 1.16 1.72 1.16 1 1.72 2.63 1.22 3.27.93.1-.73.39-1.22.71-1.5-2.5-.29-5.13-1.25-5.13-5.55 0-1.23.44-2.23 1.16-3.02-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.1 1.15a10.8 10.8 0 0 1 5.64 0c2.15-1.46 3.09-1.15 3.09-1.15.61 1.55.23 2.7.11 2.98a4.35 4.35 0 0 1 1.16 3.02c0 4.31-2.63 5.26-5.14 5.54.4.35.76 1.04.76 2.1v3.11c0 .3.2.65.77.54A11.2 11.2 0 0 0 12 .8Z"/></svg>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div class="hero-inner">
+        <div>
+          <span class="badge"><span class="badge-dot"></span>v0.1.0 · Nolang 终端编辑器</span>
+          <h1>终端里的<br><em>现代编辑器。</em></h1>
+          <p class="hero-copy">键盘为主，鼠标为辅。基于 Nolang 构建的非模态 TUI 编辑器，让本地终端与 SSH 会话中的文本编辑更轻快、更可靠。</p>
+          <div class="hero-actions">
+            <a class="button button-primary" href="getting-started.html">开始使用<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></a>
+            <a class="button" href="https://github.com/lizongying/noedit/releases/latest">下载最新版本</a>
+          </div>
+          <div class="hero-meta">
+            <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>macOS / Linux</span>
+            <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>UTF-8</span>
+            <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>零运行时依赖</span>
+          </div>
+        </div>
+        <div class="terminal-window" aria-label="noedit 终端界面示意">
+          <div class="terminal-titlebar"><span class="terminal-dot"></span><span class="terminal-dot"></span><span class="terminal-dot"></span><span class="terminal-title">~/projects/noedit</span></div>
+          <div class="terminal-tabs"><span class="terminal-tab active">README.md</span><span class="terminal-tab">main.no</span><span class="terminal-tab">+</span></div>
+          <div class="terminal-body">
+            <div class="line-numbers">1<br>2<br>3<br>4<br>5<br>6<br>7<br>8<br>9<br>10<br>11</div>
+            <div class="terminal-code"><span class="muted"># noedit</span>
+<span class="green">noedit</span> 是一个基于 <span class="blue">Nolang</span> 的现代终端编辑器。
+
+多文件、多标签，非模态交互。
+<span class="selected">支持 Unicode、查找替换与鼠标操作。</span>
+
+```sh
+make build
+tmp/noedit README.md
+```
+
+让注意力留在文字本身。
+<span class="green">▌</span></div>
+          </div>
+          <div class="terminal-status"><span>NOEDIT&nbsp;&nbsp; README.md&nbsp;&nbsp; UTF-8</span><span>Ln 5, Col 1&nbsp;&nbsp; 100%</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="section-heading">
+          <p class="eyebrow">Why noedit</p>
+          <h2>熟悉的编辑体验，专注的终端工作流</h2>
+          <p>没有复杂的模式切换，也不需要安装插件才能开始工作。</p>
+        </div>
+        <div class="grid-3">
+          <div class="card feature-card">
+            <span class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M3 9h4m-4 6h4m5-3h5m-5 3h3"/></svg></span>
+            <h3>多标签编辑</h3><p>新建、打开、保存与关闭，在多个文件间快速切换，所有常用操作都有快捷键。</p>
+          </div>
+          <div class="card feature-card">
+            <span class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5M8 11h6"/></svg></span>
+            <h3>查找与替换</h3><p>字面量搜索、大小写选项、全部替换，以及 F3 快速跳转匹配。</p>
+          </div>
+          <div class="card feature-card">
+            <span class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 7h16M7 4v6m10-6v6M5 11h5v5h5v-5h4v9H5z"/></svg></span>
+            <h3>Unicode 原生</h3><p>按码点移动与选择，处理组合字符和 emoji，严格校验文件 UTF-8 编码。</p>
+          </div>
+          <div class="card feature-card">
+            <span class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M8 3h8v5a4 4 0 0 1-8 0V3Zm4 9v9m-4 0h8M4 6H2v3a4 4 0 0 0 4 4m14-7h2v3a4 4 0 0 1-4 4"/></svg></span>
+            <h3>鼠标可选</h3><p>点击、拖动选词、滚轮和标签切换；也可完全关闭鼠标，保持键盘工作流。</p>
+          </div>
+          <div class="card feature-card">
+            <span class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6l-8-3Zm-4 9 3 3 5-6"/></svg></span>
+            <h3>安全保存</h3><p>同目录临时文件、权限保留、fsync 与原子 rename，主动检测外部修改。</p>
+          </div>
+          <div class="card feature-card">
+            <span class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 22h8m-4-4v4m-5-12 3 3 6-6"/></svg></span>
+            <h3>现代终端</h3><p>真彩色降级、bracketed paste、resize、焦点事件和可选同步输出。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-soft" id="quick-start">
+      <div class="container">
+        <div class="section-heading"><p class="eyebrow">Quick start</p><h2>两条命令，立即开始</h2><p>从源码构建正式二进制，然后打开任意文本文件。</p></div>
+        <div class="grid-2">
+          <div class="code-block">
+            <div class="code-label">终端 · 构建</div>
+            <button class="copy-button" type="button" aria-label="复制代码"><svg class="copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg><span class="copied">已复制</span></button>
+            <pre><code>git clone https://github.com/lizongying/noedit.git
+cd noedit
+make build</code></pre>
+          </div>
+          <div class="code-block">
+            <div class="code-label">终端 · 运行</div>
+            <button class="copy-button" type="button" aria-label="复制代码"><svg class="copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg><span class="copied">已复制</span></button>
+            <pre><code>./tmp/noedit
+<span class="code-comment"># 打开一个或多个文件</span>
+./tmp/noedit README.md notes.md
+<span class="code-comment"># 查看完整命令行帮助</span>
+./tmp/noedit --help</code></pre>
+          </div>
+        </div>
+        <p>需要 Nolang 工具链与 C 编译器；Windows 原生控制台暂不支持。也可以直接下载 <a href="https://github.com/lizongying/noedit/releases/latest">Release 二进制</a>。</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="section-heading"><p class="eyebrow">Documentation</p><h2>从第一次启动，到理解实现</h2></div>
+        <div class="grid-3">
+          <a class="card doc-card" href="getting-started.html"><strong>快速开始 <span>→</span></strong><p>安装、构建、命令行、环境变量与 SSH 使用。</p></a>
+          <a class="card doc-card" href="keybindings.html"><strong>快捷键 <span>→</span></strong><p>编辑、文件、选区、查找和完整命令栏参考。</p></a>
+          <a class="card doc-card" href="safety.html"><strong>安全与限制 <span>→</span></strong><p>安全保存语义、文件保护、平台与 Unicode 边界。</p></a>
+          <a class="card doc-card" href="architecture.html"><strong>项目架构 <span>→</span></strong><p>模块分层、事件循环、数据流与源码地图。</p></a>
+          <a class="card doc-card" href="development.html"><strong>开发指南 <span>→</span></strong><p>构建、测试、PTY 集成、基准和发布流程。</p></a>
+          <a class="card doc-card" href="https://github.com/lizongying/noedit"><strong>源代码 <span>↗</span></strong><p>阅读实现、报告问题或参与项目贡献。</p></a>
+        </div>
+      </div>
+    </section>
+
+    <section class="cta">
+      <div class="container cta-inner">
+        <div><h2>把终端留给文字。</h2><p>下载 noedit，用熟悉的快捷键开始下一次编辑。</p></div>
+        <a class="button" href="https://github.com/lizongying/noedit/releases/latest">获取 noedit <span aria-hidden="true">→</span></a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div><span class="footer-brand">noedit.</span> 基于 Nolang 构建</div>
+      <nav class="footer-links" aria-label="页脚导航"><a href="getting-started.html">文档</a><a href="keybindings.html">快捷键</a><a href="https://github.com/lizongying/noedit/releases/latest">下载</a><a href="https://github.com/lizongying/noedit/issues">反馈</a></nav>
+    </div>
+  </footer>
+
+  <dialog class="search-dialog" id="search-dialog" aria-label="搜索文档">
+    <div class="search-box">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg>
+      <input id="search-input" type="search" placeholder="搜索快捷键、保存、架构…" autocomplete="off" aria-label="搜索关键词">
+      <button class="search-close" id="search-close" type="button" aria-label="关闭搜索">×</button>
+    </div>
+    <div class="search-results" id="search-results" aria-live="polite"></div>
+    <div class="search-footer"><span><kbd>Enter</kbd> 打开结果</span><span><kbd>Esc</kbd> 关闭</span><span><kbd>/</kbd> 或 <kbd>Ctrl K</kbd> 搜索</span></div>
+  </dialog>
+</body>
+</html>

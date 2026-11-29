@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="noedit 快速开始：安装、源码构建、命令行参数、环境变量、SSH 与故障排查。">
+  <meta name="theme-color" content="#173d29">
+  <title>快速开始 · noedit</title>
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+  <script src="assets/search-index.js" defer></script>
+  <script src="assets/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="index.html" aria-label="noedit 文档首页"><span class="brand-mark"><svg width="22" height="22" viewBox="0 0 64 64" aria-hidden="true"><path d="M18 17h17c7 0 12 4 12 10 0 4-2 7-6 8l7 12H37l-6-11h-3v11H18V17Zm10 8v6h6c2 0 3-1 3-3s-1-3-3-3h-6Z" fill="currentColor"/></svg></span>noedit<span class="brand-dot">.</span></a>
+      <nav class="header-nav" aria-label="主导航"><a href="getting-started.html" aria-current="page">快速开始</a><a href="keybindings.html">快捷键</a><a href="architecture.html">架构</a><a href="development.html">开发</a></nav>
+      <div class="header-actions">
+        <button class="search-trigger" type="button" data-search-open aria-label="搜索文档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><span>搜索文档</span><kbd>/</kbd></button>
+        <button class="icon-button" id="theme-toggle" type="button" aria-label="切换到深色主题" title="切换到深色主题"><svg class="theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg><svg class="theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 15.3A8.5 8.5 0 0 1 8.7 4a8.5 8.5 0 1 0 11.3 11.3Z"/></svg></button>
+        <a class="icon-button" href="https://github.com/lizongying/noedit" aria-label="GitHub 仓库" title="GitHub 仓库"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.77-.24.77-.54v-2.1c-3.13.68-3.79-1.33-3.79-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.68.08-.68 1.13.08 1.72 1.16 1.72 1.16 1 1.72 2.63 1.22 3.27.93.1-.73.39-1.22.71-1.5-2.5-.29-5.13-1.25-5.13-5.55 0-1.23.44-2.23 1.16-3.02-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.1 1.15a10.8 10.8 0 0 1 5.64 0c2.15-1.46 3.09-1.15 3.09-1.15.61 1.55.23 2.7.11 2.98a4.35 4.35 0 0 1 1.16 3.02c0 4.31-2.63 5.26-5.14 5.54.4.35.76 1.04.76 2.1v3.11c0 .3.2.65.77.54A11.2 11.2 0 0 0 12 .8Z"/></svg></a>
+        <button class="icon-button menu-button" id="menu-toggle" type="button" aria-label="打开文档导航" aria-expanded="false" aria-controls="sidebar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+      </div>
+    </div>
+  </header>
+
+  <div class="docs-layout">
+    <nav class="sidebar" id="sidebar" aria-label="文档导航">
+      <div class="sidebar-group"><p class="sidebar-title">入门</p><a href="getting-started.html" aria-current="page">快速开始</a><a href="keybindings.html">快捷键</a></div>
+      <div class="sidebar-group"><p class="sidebar-title">进阶</p><a href="safety.html">安全与限制</a></div>
+      <div class="sidebar-group"><p class="sidebar-title">开发</p><a href="architecture.html">项目架构</a><a href="development.html">开发与测试</a></div>
+      <div class="sidebar-footer"><a href="https://github.com/lizongying/noedit/releases/latest">最新版本 v0.1.0 ↗</a><br><a href="https://github.com/lizongying/noedit/issues">报告问题 ↗</a></div>
+    </nav>
+
+    <main id="main">
+      <article>
+        <p class="eyebrow">入门 · 约 5 分钟</p>
+        <h1>快速开始</h1>
+        <p class="lead">noedit 是一个基于 Nolang 的现代非模态终端编辑器。它在本地终端或 SSH 会话中直接运行，不需要 GUI，也不提供内嵌 SSH、SFTP 或终端。</p>
+        <p><span class="badge"><span class="badge-dot"></span>当前版本 v0.1.0</span></p>
+
+        <h2 id="requirements">环境要求</h2>
+        <div class="grid-2">
+          <div class="card"><h3>运行</h3><p>macOS 或 Linux、支持 ANSI 转义序列的现代终端，以及有效的 <code>TERM</code> 环境变量。</p></div>
+          <div class="card"><h3>源码构建</h3><p>Nolang 工具链与 C 编译器。CI 当前使用 Nolang v0.4.40，Linux 交叉构建使用 Zig 0.16.0。</p></div>
+        </div>
+        <div class="note"><strong>提示</strong><p>源码构建前请检查 <code>noedit/package.noml</code> 中的 <code>compiler.version</code>。Windows 原生控制台暂不在支持范围内。</p></div>
+
+        <h2 id="install">安装与运行</h2>
+        <h3>方式一：下载二进制</h3>
+        <p>从 <a href="https://github.com/lizongying/noedit/releases/latest">GitHub Releases</a> 下载与系统及架构匹配的文件：</p>
+        <div class="table-wrap"><table><thead><tr><th>文件</th><th>适用平台</th></tr></thead><tbody>
+          <tr><td><code>noedit-darwin-arm64-v0.1.0</code></td><td>Apple Silicon macOS</td></tr>
+          <tr><td><code>noedit-darwin-amd64-v0.1.0</code></td><td>Intel macOS</td></tr>
+          <tr><td><code>noedit-linux-arm64-v0.1.0</code></td><td>ARM64 Linux</td></tr>
+          <tr><td><code>noedit-linux-amd64-v0.1.0</code></td><td>x86-64 Linux</td></tr>
+        </tbody></table></div>
+        <div class="code-block"><div class="code-label">Shell</div><button class="copy-button" type="button" aria-label="复制代码"><svg class="copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg><span class="copied">已复制</span></button><pre><code>chmod +x noedit-&lt;platform&gt;-&lt;arch&gt;-v0.1.0
+./noedit-&lt;platform&gt;-&lt;arch&gt;-v0.1.0 --version
+./noedit-&lt;platform&gt;-&lt;arch&gt;-v0.1.0 README.md</code></pre></div>
+        <p>发布页同时提供 <code>checksums-sha256.txt</code>。Linux 可使用 <code>sha256sum -c checksums-sha256.txt</code> 校验下载文件。</p>
+
+        <h3>方式二：从源码构建</h3>
+        <div class="code-block"><div class="code-label">Shell</div><button class="copy-button" type="button" aria-label="复制代码"><svg class="copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg><span class="copied">已复制</span></button><pre><code>git clone https://github.com/lizongying/noedit.git
+cd noedit
+make build
+
+<span class="code-comment"># 二进制输出到 tmp/noedit</span>
+./tmp/noedit</code></pre></div>
+        <p>构建脚本会先编译 POSIX C 边界，再使用 Nolang 构建应用。正式二进制位于 <code>tmp/noedit</code>；也可以运行 <code>sh scripts/dev.sh README.md</code> 直接构建并启动。</p>
+
+        <h2 id="cli">命令行参数</h2>
+        <div class="code-block"><div class="code-label">用法</div><button class="copy-button" type="button" aria-label="复制代码"><svg class="copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg><span class="copied">已复制</span></button><pre><code>noedit [--mouse=auto|on|off] [file ...]
+noedit --help
+noedit --version</code></pre></div>
+        <div class="table-wrap"><table><thead><tr><th>参数</th><th>说明</th></tr></thead><tbody>
+          <tr><td><code>file ...</code></td><td>启动时打开一个或多个文件；未指定时创建空白标签。</td></tr>
+          <tr><td><code>--mouse=auto</code></td><td>默认模式；交互 TTY 中启用鼠标。</td></tr>
+          <tr><td><code>--mouse=on</code></td><td>明确启用鼠标。</td></tr>
+          <tr><td><code>--mouse=off</code></td><td>关闭鼠标报告，保留原生终端选择。</td></tr>
+          <tr><td><code>--</code></td><td>结束选项解析，后续以 <code>-</code> 开头的参数按文件路径处理。</td></tr>
+          <tr><td><code>--help</code></td><td>输出帮助并以状态码 0 退出。</td></tr>
+          <tr><td><code>--version</code></td><td>输出版本并以状态码 0 退出。</td></tr>
+        </tbody></table></div>
+
+        <h2 id="environment">环境变量</h2>
+        <div class="table-wrap"><table><thead><tr><th>变量</th><th>默认</th><th>说明</th></tr></thead><tbody>
+          <tr><td><code>NOEDIT_MOUSE=off</code></td><td>未设置</td><td>强制关闭鼠标，优先于命令行设置。</td></tr>
+          <tr><td><code>NOEDIT_FOCUS=off</code></td><td>启用</td><td>关闭终端焦点事件报告。</td></tr>
+          <tr><td><code>NOEDIT_SYNC=off</code></td><td>启用</td><td>关闭可选同步输出模式。</td></tr>
+          <tr><td><code>NO_COLOR</code></td><td>未设置</td><td>任意非空值均启用无彩色渲染。</td></tr>
+          <tr><td><code>TERM=dumb</code></td><td>—</td><td>拒绝交互编辑并以状态码 2 退出。</td></tr>
+        </tbody></table></div>
+
+        <h2 id="ssh">通过 SSH 使用</h2>
+        <div class="code-block"><div class="code-label">本地终端</div><button class="copy-button" type="button" aria-label="复制代码"><svg class="copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg><span class="copied">已复制</span></button><pre><code>ssh -t user@host 'cd /remote/dir &amp;&amp; /path/to/noedit file.txt'</code></pre></div>
+        <p><code>-t</code> 为 SSH 会话分配 TTY。noedit 本身不实现 SSH 或 SFTP，远程编辑依赖远端已安装的 noedit。</p>
+
+        <h2 id="troubleshooting">常见问题</h2>
+        <h3>提示 interactive editing requires a TTY</h3><p>stdin 和 stdout 必须都是 TTY。不要通过普通管道传输交互界面；在本地终端直接启动，或为 SSH 使用 <code>-t</code>。</p>
+        <h3>鼠标拖动与终端原生选择冲突</h3><p>很多终端用 <code>Shift</code> 临时绕过应用鼠标模式。若仍冲突，使用 <code>./tmp/noedit --mouse=off</code>，所有编辑功能都有键盘路径。</p>
+        <h3>退出后终端状态异常</h3><p>先尝试 <code>reset</code> 或 <code>stty sane</code>。<code>SIGKILL</code> 无法捕获，因此不能保证恢复；正常退出和可捕获信号会执行终端恢复。</p>
+        <h3>编译或链接找不到 noedit_platform</h3><p>优先使用 <code>make build</code> 或 <code>scripts/dev.sh</code>。直接运行 <code>no</code> 命令时，需要将 <code>tmp/build</code> 加入 <code>LIBRARY_PATH</code>，详见<a href="development.html#direct-build">直接构建</a>。</p>
+
+        <nav class="page-nav" aria-label="翻页"><a href="index.html"><span>上一页</span>文档首页</a><a href="keybindings.html"><span>下一页</span>快捷键</a></nav>
+      </article>
+    </main>
+
+    <aside class="toc" aria-label="本页目录"><p class="toc-title">本页目录</p><a href="#requirements">环境要求</a><a href="#install">安装与运行</a><a href="#cli">命令行参数</a><a href="#environment">环境变量</a><a href="#ssh">SSH</a><a href="#troubleshooting">常见问题</a></aside>
+  </div>
+
+  <footer class="site-footer"><div class="footer-inner"><div><span class="footer-brand">noedit.</span> 基于 Nolang 构建</div><nav class="footer-links" aria-label="页脚导航"><a href="getting-started.html">文档</a><a href="keybindings.html">快捷键</a><a href="https://github.com/lizongying/noedit/releases/latest">下载</a><a href="https://github.com/lizongying/noedit/issues">反馈</a></nav></div></footer>
+  <dialog class="search-dialog" id="search-dialog" aria-label="搜索文档"><div class="search-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><input id="search-input" type="search" placeholder="搜索快捷键、保存、架构…" autocomplete="off" aria-label="搜索关键词"><button class="search-close" id="search-close" type="button" aria-label="关闭搜索">×</button></div><div class="search-results" id="search-results" aria-live="polite"></div><div class="search-footer"><span><kbd>Enter</kbd> 打开结果</span><span><kbd>Esc</kbd> 关闭</span><span><kbd>/</kbd> 或 <kbd>Ctrl K</kbd> 搜索</span></div></dialog>
+</body>
+</html>
