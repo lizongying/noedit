@@ -1,0 +1,118 @@
+; Mouse click counting and text range selection.
+
+# /noedit/src/util/arith
+
+MOUSE-LEFT = 0
+MOUSE-MIDDLE = 1
+MOUSE-RIGHT = 2
+MOUSE-WHEEL-UP = 64
+MOUSE-WHEEL-DOWN = 65
+MOUSE-MOTION = 32
+MOUSE-RELEASE = 128
+
+mouse-state {
+    last-button i64
+    last-x i64
+    last-y i64
+    last-time i64
+    count i64
+}
+
+mouse-state.new = () {
+    .last-button = -1
+    .last-x = -1
+    .last-y = -1
+    .last-time = 0
+    .count = 0
+}
+
+mouse-state.click-count = (button i64, x i64, y i64, now i64) (count i64) {
+    {
+        button == MOUSE-LEFT && button == .last-button && x == .last-x && y == .last-y && arith.sub(now, .last-time) <= 350 -> {
+            .count = arith.add(.count, 1)
+        }
+
+        button == MOUSE-LEFT -> .count = 1
+
+        button == MOUSE-MIDDLE || button == MOUSE-RIGHT || button == MOUSE-WHEEL-UP || button == MOUSE-WHEEL-DOWN || button & MOUSE-MOTION != 0 || button & MOUSE-RELEASE != 0 -> .count = 0
+
+        -> .count = 1
+    }
+    .last-button = button
+    .last-x = x
+    .last-y = y
+    .last-time = now
+    count = .count
+}
+
+is-word = (cp i64) (yes bool) {
+    yes = false
+    cp == 95 -> yes = true
+    cp >= 48 && cp <= 57 -> yes = true
+    cp >= 65 && cp <= 90 -> yes = true
+    cp >= 97 && cp <= 122 -> yes = true
+    cp >= 128 -> yes = true
+}
+
+word-range = (text str, offset i64) (start i64, end i64) {
+    offset < 0 -> offset = 0
+    offset > text.len() -> offset = text.len()
+    start = offset
+    end = offset
+    cp = 0
+    raw = text[offset]
+    raw: {
+        ok -> cp = it
+
+        -> return
+    }
+    word = is-word(cp)
+    ! word -> {
+        end = arith.add(offset, 1)
+        return
+    }
+    start = offset
+    index = 0
+    c <- text: {
+        index < offset -> {
+            yes = is-word(c)
+            ! yes -> start = arith.add(index, 1)
+        }
+        index = arith.add(index, 1)
+    }
+    end = text.len()
+    index = 0
+    c <- text: {
+        index > offset -> {
+            yes = is-word(c)
+            ! yes -> {
+                end = index
+                return
+            }
+        }
+        index = arith.add(index, 1)
+    }
+}
+
+line-range = (text str, offset i64) (start i64, end i64) {
+    start = 0
+    end = text.len()
+    offset < 0 -> offset = 0
+    offset > text.len() -> offset = text.len()
+    before = text.slice(0, offset)
+    found = before.rindex('\n')
+    found >= 0 -> start = arith.add(found, 1)
+    after = text.slice(offset, text.len())
+    found = after.index('\n')
+    found >= 0 -> end = arith.add(offset, found)
+    end > start -> {
+        cr = 0
+        raw = text[arith.sub(end, 1)]
+        raw: {
+            ok -> cr = it
+
+            -> _
+        }
+        cr == 13 -> end = arith.sub(end, 1)
+    }
+}

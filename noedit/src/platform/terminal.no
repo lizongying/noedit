@@ -1,0 +1,262 @@
+; POSIX terminal boundary. All platform-specific operations stay in terminal_posix.c.
+#{c}
+_noedit-tty-enter = (fd i64) (rc i64)
+
+#{c}
+_noedit-tty-leave = (fd i64)
+
+#{c}
+_noedit-tty-size = (fd i64) (packed i64)
+
+#{c}
+_noedit-poll = (fd i64, timeout-ms i64) (rc i64)
+
+#{c}
+_noedit-signal-number = () (signo i64)
+
+#{c}
+_noedit-wcwidth = (codepoint i64) (width i64)
+
+#{c}
+_noedit-sync-dir = (path str) (rc i64)
+
+#{c}
+_noedit-temp-create = (dir str, prefix str, out *byte, cap i64) (fd i64)
+
+#{c}
+_noedit-getpid = () (pid i64)
+
+#{c}
+_noedit-monotonic-ms = () (milliseconds i64)
+
+#{c}
+_noedit-write-all = (fd i64, data str, length i64) (written i64)
+
+#{c}
+_noedit-strlen = (text *byte) (length i64)
+
+#{c}
+_noedit-isatty = (fd i64) (yes i64)
+
+#{c}
+_noedit-utf8-valid = (text str, length i64) (yes i64)
+
+#{c}
+_noedit-fsync = (fd i64) (rc i64)
+
+#{c}
+_noedit-fchmod = (fd i64, mode i64) (rc i64)
+
+#{c}
+_noedit-chmod = (path str, mode i64) (rc i64)
+
+#{c}
+_noedit-unlink = (path str) (rc i64)
+
+#{c}
+_noedit-stat-field = (path str, field i64) (value i64)
+
+#{c}
+_noedit-hash-bytes = (text str, length i64) (hash i64)
+
+#{c}
+_noedit-hash-file = (path str) (hash i64)
+
+#{c}
+_noedit-getenv = (name str, out *byte, cap i64) (length i64)
+
+#{c}
+_noedit-is-regular = (path str) (yes i64)
+
+#{c}
+_noedit-default-file-mode = () (mode i64)
+
+#{c}
+_noedit-save-atomic = (path str, data str, length i64, mode i64) (rc i64)
+
+enter = (fd i64) (ok bool) {
+    ok = _noedit-tty-enter(fd) == 0
+}
+
+leave = (fd i64) {
+    _noedit-tty-leave(fd)
+}
+
+size-packed = (fd i64) (packed i64) {
+    packed = _noedit-tty-size(fd)
+}
+
+size = (fd i64) (rows i64, cols i64) {
+    packed = size-packed(fd)
+    rows = packed >> 16
+    cols = packed & 65535
+}
+
+wait-input = (fd i64, timeout-ms i64) (rc i64) {
+    rc = _noedit-poll(fd, timeout-ms)
+}
+
+signal-number = () (signo i64) {
+    signo = _noedit-signal-number()
+}
+
+width = (codepoint i64) (columns i64) {
+    columns = _noedit-wcwidth(codepoint)
+}
+
+sync-dir = (path str) (ok bool) {
+    ok = _noedit-sync-dir(path) == 0
+}
+
+temp-create = (dir str, prefix str) (fd i64, path str, ok bool) {
+    buf []byte = with-len(4096)
+    buf as *byte
+    fd = _noedit-temp-create(dir, prefix, ptr, 4096)
+    ok = fd >= 0
+    ok -> {
+        n = _noedit-strlen(ptr)
+        raw-path = buf[0..n - 1].to-str()
+        path = raw-path: {
+            ok -> it
+
+            -> ''
+        }
+    }
+}
+
+pid = () (value i64) {
+    value = _noedit-getpid()
+}
+
+monotonic-ms = () (value i64) {
+    value = _noedit-monotonic-ms()
+}
+
+write-fd = (fd i64, text str) (written i64) {
+    written = _noedit-write-all(fd, text, text.len-bytes())
+}
+
+out = (text str) (written i64) {
+    written = write-fd(fs.STDOUT-FD, text)
+}
+
+read-input = (fd i64, cap i64) (text str, count i64) {
+    cap < 1 -> cap = 4096
+    buf []byte = with-len(cap)
+    count = fs.read(fd, buf, cap)
+    count > 0 -> {
+        raw = buf[0..count - 1].to-str()
+        raw: {
+            ok -> text = it
+
+            -> count = -2
+        }
+    }
+}
+
+tty-escape = () (text str) {
+    c char = 27
+    text = c.to-str()
+}
+
+enter-screen = (mouse bool, focus bool, sync bool) (text str) {
+    text = tty-escape() - '[?1049h' - tty-escape() - '[?25l' - tty-escape() - '[?2004h'
+    focus -> text = text - tty-escape() - '[?1004h'
+    mouse -> text = text - tty-escape() - '[?1002h' - tty-escape() - '[?1006h'
+    sync -> text = text - tty-escape() - '[?2026h'
+}
+
+leave-screen = (mouse bool, focus bool, sync bool) (text str) {
+    text = ''
+    sync -> text = text - tty-escape() - '[?2026l'
+    mouse -> text = text - tty-escape() - '[?1006l' - tty-escape() - '[?1002l'
+    focus -> text = text - tty-escape() - '[?1004l'
+    text = text - tty-escape() - '[?2004l' - tty-escape() - '[?25h' - tty-escape() - '[?1049l'
+}
+
+is-tty = (fd i64) (yes bool) {
+    yes = _noedit-isatty(fd) == 1
+}
+
+utf8-valid = (text str) (yes bool) {
+    yes = _noedit-utf8-valid(text, text.len-bytes()) == 1
+}
+
+fsync = (fd i64) (ok bool) {
+    ok = _noedit-fsync(fd) == 0
+}
+
+fchmod = (fd i64, mode i64) (ok bool) {
+    ok = _noedit-fchmod(fd, mode) == 0
+}
+
+chmod = (path str, mode i64) (ok bool) {
+    ok = _noedit-chmod(path, mode) == 0
+}
+
+unlink = (path str) (ok bool) {
+    ok = _noedit-unlink(path) == 0
+}
+
+stat-field = (path str, field i64) (value i64) {
+    value = _noedit-stat-field(path, field)
+}
+
+hash = (text str) (value i64) {
+    value = _noedit-hash-bytes(text, text.len-bytes())
+}
+
+hash-file = (path str) (value i64) {
+    value = _noedit-hash-file(path)
+}
+
+env = (name str) (value str) {
+    buf []byte = with-len(4096)
+    buf as *byte
+    n = _noedit-getenv(name, ptr, 4096)
+    n > 0 -> {
+        raw = buf[0..n - 1].to-str()
+        value = raw: {
+            ok -> it
+
+            -> ''
+        }
+    }
+}
+
+is-regular = (path str) (yes bool) {
+    yes = _noedit-is-regular(path) == 1
+}
+
+load-file = (path str, limit i64) (text str, code i64) {
+    code = 0
+    regular = is-regular(path)
+    file-size = stat-field(path, 1)
+    ! regular -> {
+        code = -2
+        return
+    }
+    file-size > limit -> {
+        code = -3
+        return
+    }
+    result = fs.read-str(path)
+    result: {
+        ok -> text = it
+
+        err -> code = -4
+
+        nil -> {
+            file-size > 0 -> code = -4
+        }
+    }
+}
+
+default-file-mode = () (mode i64) {
+    mode = _noedit-default-file-mode()
+}
+
+save-atomic = (path str, text str) (code i64) {
+    mode = default-file-mode()
+    code = _noedit-save-atomic(path, text, text.len-bytes(), mode)
+}

@@ -1,0 +1,285 @@
+; ANSI screen renderer with row diffing and color degradation.
+
+# /noedit/src/model/buffer
+# /noedit/src/tui/layout _
+# /noedit/src/text/unicode
+# /noedit/src/platform/terminal
+# /noedit/src/util/arith
+
+renderer {
+    lines []str
+    previous []str
+    full bool
+    color-mode i64
+}
+
+renderer.new = () {
+    .lines.clear()
+    .previous.clear()
+    .full = true
+    .color-mode = 2
+}
+
+escape = () (text str) {
+    c char = 27
+    text = c.to-str()
+}
+
+reset = () (text str) {
+    text = escape() - '[0m'
+}
+
+repeat = (text str, count i64) (out str) {
+    out = ''
+    (count > 0) {
+        out = out - text
+        count = arith.sub(count, 1)
+    }
+}
+
+pad-right = (text str, width i64) (out str) {
+    out = text
+    used = unicode.text-width(text, 4)
+    used < width -> out = out - repeat(' ', arith.sub(width, used))
+}
+
+pad-left = (text str, width i64) (out str) {
+    out = text
+    used = unicode.text-width(text, 4)
+    used < width -> out = repeat(' ', arith.sub(width, used)) - out
+}
+
+renderer.selection-style = () (text str) {
+    text = ''
+    {
+        .color-mode == 0 -> text = escape() - '[7m'
+
+        .color-mode == 1 -> text = escape() - '[48;5;24m'
+
+        -> text = escape() - '[48;2;56;78;118m'
+    }
+}
+
+renderer.status-style = () (text str) {
+    text = ''
+    {
+        .color-mode == 0 -> text = escape() - '[7m'
+
+        .color-mode == 1 -> text = escape() - '[48;5;24;38;5;255m'
+
+        -> text = escape() - '[48;2;38;48;68;38;2;216;222;233m'
+    }
+}
+
+renderer.tab-style = () (text str) {
+    text = ''
+    {
+        .color-mode == 0 -> text = escape() - '[7m'
+
+        .color-mode == 1 -> text = escape() - '[48;5;238;38;5;255m'
+
+        -> text = escape() - '[48;2;46;52;64;38;2;216;222;233m'
+    }
+}
+
+renderer.dim-style = () (text str) {
+    text = ''
+    {
+        .color-mode == 0 -> text = ''
+
+        .color-mode == 1 -> text = escape() - '[38;5;242m'
+
+        -> text = escape() - '[38;2;110;120;140m'
+    }
+}
+
+renderer.editor-line = (doc buffer, lay layout, row i64) (line str) {
+    line = ''
+    start = 0
+    text = ''
+    number = 0
+    lay.rows[row]: {
+        ok -> start = it
+
+        -> return
+    }
+    lay.row-texts[row]: {
+        ok -> text = it
+
+        -> return
+    }
+    lay.row-lines[row]: {
+        ok -> number = arith.add(it, 1)
+
+        -> _
+    }
+    lay.numbers -> {
+        dim = .dim-style()
+        line = line - dim - pad-left(number.to-str(), arith.sub(lay.gutter, 1)) - ' ' - reset()
+    }
+    sel-start, sel-end = doc.selection()
+    selected = false
+    column = 0
+    shown = 0
+    i <- [0..text.len()): {
+        absolute = arith.add(start, i)
+        cp, ok = unicode.codepoint-at(text, i)
+        ! ok -> continue
+        width = unicode.char-width(cp)
+        cp == 9 -> width = arith.sub(doc.tab-width, column % doc.tab-width)
+        end-column = arith.add(column, width)
+        end-column <= lay.scroll -> {
+            column = end-column
+            continue
+        }
+        column < lay.scroll -> {
+            column = end-column
+            continue
+        }
+        arith.sub(column, lay.scroll) >= lay.text-width -> break
+        want-selected = absolute >= sel-start && absolute < sel-end
+        want-selected != selected -> {
+            {
+                want-selected -> line = line - .selection-style()
+
+                -> line = line - reset()
+            }
+            selected = want-selected
+        }
+        {
+            cp == 9 -> line = line - repeat(' ', width)
+
+            cp < 32 || cp == 127 || (cp >= 128 && cp <= 159) -> {
+                safe = unicode.sanitize(text.slice(i, arith.add(i, 1)))
+                line = line - safe
+            }
+
+            -> line = line - text.slice(i, arith.add(i, 1))
+        }
+        column = arith.add(column, width)
+        shown = arith.add(shown, width)
+    }
+    selected -> line = line - reset()
+    shown < lay.text-width -> line = line - repeat(' ', arith.sub(lay.text-width, shown))
+}
+
+renderer.render = (doc buffer, lay layout, tabbar str, status str, prompt str, help bool) {
+    tabbar = unicode.sanitize(tabbar)
+    status = unicode.sanitize(status)
+    prompt = unicode.sanitize(prompt)
+    .lines.clear()
+    editorstart = 0
+    helplines = [
+        'noedit help',
+        '',
+        'Ctrl-S save  Ctrl-O open  Ctrl-N new  Ctrl-Q close',
+        'Ctrl-F find  Ctrl-H replace  Ctrl-E command',
+        'Ctrl-Z undo  Ctrl-Y redo  Ctrl-C/V/X copy/paste/cut',
+        'Ctrl-Tab next tab  Ctrl-Shift-Tab previous tab',
+        'Mouse: click, drag, double-click word, triple-click line',
+        'Esc closes help or cancels the current prompt',
+    ]
+    tabbar != '' -> {
+        tabstyle = .tab-style()
+        tabline = [tabstyle, pad-right(tabbar, lay.width), reset()].join('')
+        .lines.push(tabline)
+        editorstart = 1
+    }
+    i <- [0..lay.height): {
+        row = lay.rows.len()
+        i < lay.rows.len() -> row = i
+        line = ''
+        helpindex = arith.sub(i, editorstart)
+        {
+            help && helpindex >= 0 && helpindex < helplines.len() -> {
+                helpraw = ''
+                helplines[helpindex]: {
+                    ok -> helpraw = it
+
+                    -> _
+                }
+                line = pad-right(helpraw, lay.width)
+            }
+
+            -> {
+                row < lay.rows.len() -> line = .editor-line(doc, lay, row)
+
+                line == '' -> line = repeat(' ', lay.width)
+            }
+        }
+        .lines.push(line)
+    }
+    statusrow = .lines.len()
+    style = .status-style()
+    shown = status
+    prompt != '' -> shown = prompt
+    .lines.push(style - pad-right(shown, lay.width) - reset())
+    output = ''
+    {
+        .full -> {
+            output = escape() - '[H'
+            i <- [0..self.lines.len()): {
+                lineraw = ''
+                .lines[i]: {
+                    ok -> lineraw = it
+
+                    -> _
+                }
+                output = output - lineraw
+                arith.add(i, 1) < .lines.len() -> output = output - '\r\n'
+            }
+            .full = false
+        }
+
+        -> {
+            i <- [0..self.lines.len()): {
+                lineraw = ''
+                .lines[i]: {
+                    ok -> lineraw = it
+
+                    -> _
+                }
+                changed = true
+                i < .previous.len() -> {
+                    old = ''
+                    .previous[i]: {
+                        ok -> old = it
+
+                        -> _
+                    }
+                    changed = lineraw != old
+                }
+                changed -> output = output - escape() - '[' - arith.add(i, 1).to-str() - ';1H' - lineraw
+            }
+        }
+    }
+    cursorx = 0
+    cursory = statusrow
+    cursorok = false
+    prompt == '' && ! help -> {
+        cursorx, cursory, cursorok = lay.cursor-position(doc)
+        cursory = arith.add(cursory, editorstart)
+    }
+    prompt != '' -> cursorx = unicode.text-width(prompt, 4)
+    output = output - reset() - escape() - '[' - arith.add(cursory, 1).to-str() - ';' - arith.add(cursorx, 1).to-str() - 'H'
+    {
+        cursorok || prompt != '' -> output = output - escape() - '[?25h'
+
+        -> output = output - escape() - '[?25l'
+    }
+    terminal.out(output)
+    .previous.clear()
+    i <- [0..self.lines.len()): {
+        savedraw = ''
+        .lines[i]: {
+            ok -> savedraw = it
+
+            -> _
+        }
+        .previous.push(savedraw)
+    }
+}
+
+renderer.invalidate = () {
+    .full = true
+}

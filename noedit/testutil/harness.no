@@ -1,0 +1,17 @@
+; Minimal assertion harness shared by standalone Nolang tests.
+
+# /noedit/src/util/arith
+
+FAILURES = 0
+
+check = (yes bool, message str) {
+    ! yes -> {
+        print('FAIL:' - message)
+        FAILURES = arith.add(FAILURES, 1)
+    }
+}
+
+finish = (name str) {
+    FAILURES == 0 -> print(name - ' tests passed')
+    FAILURES > 0 -> os.exit(1)
+}

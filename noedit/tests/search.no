@@ -1,0 +1,23 @@
+# /noedit/src/model/buffer _
+# /noedit/testutil/harness
+
+doc buffer
+doc.load-text('One two one TWO')
+harness.check(doc.find('One', 0, true) == 0, 'case-sensitive find')
+harness.check(doc.find('one', 1, true) == 8, 'find from offset')
+harness.check(doc.find('ONE', 0, false) == 0, 'case-insensitive find')
+harness.check(doc.find('two', 0, false) == 4, 'case-insensitive later match')
+harness.check(doc.find('', 0, true) == -1, 'empty needle')
+harness.check(doc.find('missing', 0, true) == -1, 'missing needle')
+
+count = doc.replace-all('one', '1', false)
+harness.check(count == 2, 'case-insensitive replace count')
+harness.check(doc.materialize() == '1 two 1 TWO', 'case-insensitive replace text')
+doc.undo()
+harness.check(doc.materialize() == 'One two one TWO', 'replace undo')
+
+doc.load-text('aaaa')
+harness.check(doc.replace-all('aa', 'b', true) == 2, 'non-overlapping replace')
+harness.check(doc.materialize() == 'bb', 'non-overlapping replace text')
+harness.check(doc.replace-all('', 'x', true) == 0, 'empty replace needle')
+harness.finish('search')

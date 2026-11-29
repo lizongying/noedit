@@ -1,0 +1,19 @@
+; Package manifest — https://github.com/lizongying/nolang
+{
+  name: 'noedit'
+  description: ''
+  keywords: []
+  author: ''
+  email: ''
+  organization: ''
+  repository: ''
+  homepage: ''
+  license: ''
+  dependencies: []
+  compiler: {
+    version: 'v0.4.40'
+    link-libs: ['noedit_platform']
+  }
+  category: ''
+  ignore: []
+}

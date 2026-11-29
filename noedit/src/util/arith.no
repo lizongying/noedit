@@ -1,0 +1,45 @@
+add = (a i64, b i64) (out i64) {
+
+    #{overflow=saturate}
+    raw = a + b
+    out = raw: {
+        ok -> it
+
+        -> a
+    }
+}
+
+sub = (a i64, b i64) (out i64) {
+
+    #{overflow=saturate}
+    raw = a - b
+    out = raw: {
+        ok -> it
+
+        -> a
+    }
+}
+
+mul = (a i64, b i64) (out i64) {
+
+    #{overflow=saturate}
+    raw = a * b
+    out = raw: {
+        ok -> it
+
+        -> 0
+    }
+}
+
+div = (a i64, b i64) (out i64) {
+    out = 0
+    b == 0 -> return
+
+    #{overflow=saturate}
+    raw = a / b
+    out = raw: {
+        ok -> it
+
+        -> 0
+    }
+}

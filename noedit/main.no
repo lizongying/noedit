@@ -1,0 +1,164 @@
+; noedit entry point and terminal event loop.
+
+# /noedit/src/editor
+# /noedit/src/platform/terminal
+# /noedit/src/tui/input
+# /noedit/src/util/arith
+
+VERSION = '0.1.0'
+
+env-value = (name str) (value str) {
+    raw = os.get-env(name)
+    value = raw: {
+        ok -> it
+
+        -> ''
+    }
+}
+
+print-help = () {
+    print('noedit - a modern non-modal terminal editor')
+    print('')
+    print('Usage: noedit [--mouse=auto|on|off] [file ...]')
+    print('       noedit --help')
+    print('       noedit --version')
+    print('')
+    print('Keys: Ctrl-S save, Ctrl-O open, Ctrl-N new, Ctrl-Q close, Ctrl-F find,')
+    print('      Ctrl-H replace, Ctrl-G help, Ctrl-Z undo, Ctrl-Y redo,')
+    print('      Ctrl-C/V/X copy/paste/cut, Ctrl-Tab switch tabs, F3 next match.')
+}
+
+argv = os.args()
+mouse-mode = 'auto'
+paths []str
+show-help = false
+show-version = false
+parse-error = ''
+options = true
+i <- [1..argv.len()): {
+    arg = ''
+    argv[i]: {
+        ok -> arg = it
+
+        -> continue
+    }
+    {
+        options && arg == '--' -> {
+            options = false
+            continue
+        }
+
+        options && arg == '--help' -> show-help = true
+
+        options && arg == '--version' -> show-version = true
+
+        options && arg.starts-with('--mouse=') -> mouse-mode = arg.slice(8, arg.len())
+
+        options && arg == '--mouse' -> {
+            arith.add(i, 1) < argv.len() -> {
+                argv[arith.add(i, 1)]: {
+                    ok -> {
+                        mouse-mode = it
+                        i = arith.add(i, 1)
+                    }
+
+                    -> _
+                }
+            }
+        }
+
+        options && arg.starts-with('-') -> parse-error = 'unknown option: ' - arg
+
+        -> paths.push(arg)
+    }
+}
+
+show-help -> print-help()
+show-version -> print('noedit ' - VERSION)
+show-help || show-version -> os.exit(0)
+parse-error != '' -> {
+    print('noedit: ' - parse-error)
+    os.exit(2)
+}
+mouse-mode != 'auto' && mouse-mode != 'on' && mouse-mode != 'off' -> {
+    print('noedit: --mouse must be auto, on, or off')
+    os.exit(2)
+}
+terminal.is-tty(fs.STDIN-FD) == false || terminal.is-tty(fs.STDOUT-FD) == false -> {
+    print('noedit: interactive editing requires a TTY')
+    os.exit(2)
+}
+term = env-value('TERM')
+term == 'dumb' -> {
+    print('noedit: TERM=dumb does not support interactive editing')
+    os.exit(2)
+}
+mouse-enabled = mouse-mode == 'on'
+mouse-mode == 'auto' -> mouse-enabled = true
+env-value('NOEDIT_MOUSE') == 'off' -> mouse-enabled = false
+color-mode = 2
+term.contains('256color') -> color-mode = 1
+env-value('NO_COLOR') != '' -> color-mode = 0
+focus-enabled = env-value('NOEDIT_FOCUS') != 'off'
+sync-enabled = env-value('NOEDIT_SYNC') != 'off'
+
+app editor.editor
+app.init(mouse-enabled, color-mode)
+path <- paths: {
+    app.add-path(path)
+}
+paths.len() == 0 -> app.add-empty()
+app.tabs.len() == 0 && app.prompt-kind != editor.PROMPT-CONFIRM-LARGE -> app.add-empty()
+
+terminal.enter(fs.STDIN-FD) == false -> {
+    print('noedit: cannot initialize terminal')
+    os.exit(2)
+}
+screen = terminal.enter-screen(mouse-enabled, focus-enabled, sync-enabled)
+terminal.out(screen)
+parser input.input-parser
+parser.new()
+app.frame()
+
+(app.running) {
+    rc = terminal.wait-input(fs.STDIN-FD, 40)
+    rc < 0 -> {
+        signo = arith.sub(0, rc)
+        signo == 2 || signo == 15 || signo == 1 -> app.running = false
+        signo == 28 -> parser.push-resize()
+        signo != 2 && signo != 15 && signo != 1 && signo != 28 -> parser.push-signal(signo)
+    }
+    rc > 0 -> {
+        chunk, count = terminal.read-input(fs.STDIN-FD, 4096)
+        count > 0 -> parser.feed(chunk)
+        count == 0 -> app.running = false
+        count < 0 -> {
+            app.message = 'terminal read failed'
+            app.running = false
+        }
+    }
+    rc == 0 -> {
+        parser.pending == input.escape() -> parser.flush-escape()
+    }
+    parser.parse()
+    events = parser.event-count()
+    events > 4096 -> events = 4096
+    event = 0
+    (event < events && app.running) {
+        kind, _ = parser.event-kind-at(event)
+        key, _ = parser.event-key-at(event)
+        mods, _ = parser.event-mod-at(event)
+        text, _ = parser.event-text-at(event)
+        button, _ = parser.event-button-at(event)
+        x, _ = parser.event-x-at(event)
+        y, _ = parser.event-y-at(event)
+        app.handle-event(kind, key, mods, text, button, x, y)
+        event = arith.add(event, 1)
+    }
+    parser.clear-events()
+    app.running -> app.frame()
+}
+
+screen = terminal.leave-screen(mouse-enabled, focus-enabled, sync-enabled)
+terminal.out(screen)
+terminal.leave(fs.STDIN-FD)

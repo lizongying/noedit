@@ -1,0 +1,980 @@
+; Logical document model. Offsets are Unicode code-point positions.
+
+# /noedit/src/util/arith
+# /noedit/src/platform/terminal
+
+parsed-text {
+    lines []str
+    eols []str
+}
+
+parsed-text.new = () {
+    .lines.clear()
+    .eols.clear()
+}
+
+parsed-text.line-text = (index i64) (text str) {
+    text = .lines[index]: {
+        ok -> it
+
+        -> ''
+    }
+}
+
+parsed-text.line-eol = (index i64) (text str) {
+    text = .eols[index]: {
+        ok -> it
+
+        -> ''
+    }
+}
+
+parsed-text.finish = (eol str) {
+    .eols.pop()
+    .eols.push(eol)
+}
+
+edit-op {
+    start i64
+    end i64
+    old str
+    new str
+    kind i64
+}
+
+buffer {
+    text str
+    text-valid bool
+    char-count i64
+    lines []str
+    line-starts []i64
+    line-eols []str
+    cursor i64
+    anchor i64
+    path str
+    dirty bool
+    version i64
+    undo-start []i64
+    undo-old []str
+    undo-new []str
+    undo-kind []i64
+    redo-start []i64
+    redo-old []str
+    redo-new []str
+    redo-kind []i64
+    history-bytes i64
+    redo-bytes i64
+    last-undo-kind i64
+    last-undo-start i64
+    last-undo-new-len i64
+    last-undo-old str
+    last-undo-new str
+    saved-version i64
+    tab-width i64
+    eol str
+    has-file-info bool
+    file-mode i64
+    file-size i64
+    file-mtime i64
+    file-mtime-ns i64
+    file-ctime i64
+    file-ctime-ns i64
+    file-ino i64
+    file-dev i64
+    file-nlink i64
+    file-hash i64
+    source-text str
+    line-ready []bool
+    line-lengths []i64
+    line-byte-starts []i64
+}
+
+buffer.new = () {
+    .text = ''
+    .text-valid = true
+    .char-count = 0
+    .lines.clear()
+    .line-ready.clear()
+    .line-lengths.clear()
+    .line-starts.clear()
+    .line-byte-starts.clear()
+    .line-eols.clear()
+    .source-text = ''
+    .parse-text('')
+    .cursor = 0
+    .anchor = 0
+    .path = ''
+    .dirty = false
+    .version = 0
+    .saved-version = 0
+    .history-bytes = 0
+    .redo-bytes = 0
+    .last-undo-kind = 0
+    .last-undo-start = 0
+    .last-undo-new-len = 0
+    .last-undo-old = ''
+    .last-undo-new = ''
+    .tab-width = 4
+    .eol = '\n'
+    .has-file-info = false
+}
+
+buffer.load-text = (text str) {
+    .text = text
+    .text-valid = true
+    .source-text = text
+    .char-count = text.len()
+    .parse-text(text)
+    .cursor = 0
+    .anchor = 0
+    .path = ''
+    .dirty = false
+    .version = 0
+    .saved-version = 0
+    .history-bytes = 0
+    .redo-bytes = 0
+    .last-undo-kind = 0
+    .last-undo-start = 0
+    .last-undo-new-len = 0
+    .last-undo-old = ''
+    .last-undo-new = ''
+    .tab-width = 4
+    .eol = '\n'
+    .has-file-info = false
+}
+
+parsed-text.parse = (text str) {
+    .lines.clear()
+    .eols.clear()
+    parts = text.split('\n')
+    i <- [0..parts.len()): {
+        {
+            raw ?= parts[i]
+            eol = ''
+            i < arith.sub(parts.len(), 1) -> {
+                eol = '\n'
+                raw.ends-with('\r') -> {
+                    raw = raw.slice(0, arith.sub(raw.len(), 1))
+                    eol = '\r\n'
+                }
+            }
+            .lines.push(raw)
+            .eols.push(eol)
+        }: {
+            err -> _
+
+            -> _
+        }
+    }
+}
+
+buffer.parse-text = (text str) {
+    .lines.clear()
+    .line-ready.clear()
+    .line-lengths.clear()
+    .line-starts.clear()
+    .line-byte-starts.clear()
+    .line-eols.clear()
+    .source-text = text
+    line-start = 0
+    line-length = 0
+    offset = 0
+    previous = 0
+    value = 0
+    .line-byte-starts.push(0)
+    i <- [0..text.len-bytes()): {
+        value = text.byte(i): {
+            ok -> it
+
+            -> 0
+        }
+        value == 10 -> {
+            previous == 13 -> {
+                .lines.push('')
+                .line-ready.push(false)
+                .line-lengths.push(arith.sub(line-length, 1))
+                .line-eols.push('\r\n')
+                .line-starts.push(line-start)
+                .line-byte-starts.push(arith.add(i, 1))
+                offset = arith.add(offset, 1)
+            }
+            previous != 13 -> {
+                .lines.push('')
+                .line-ready.push(false)
+                .line-lengths.push(line-length)
+                .line-eols.push('\n')
+                .line-starts.push(line-start)
+                .line-byte-starts.push(arith.add(i, 1))
+                offset = arith.add(offset, 1)
+            }
+            line-start = offset
+            line-length = 0
+            previous = value
+            continue
+        }
+        value < 128 || value >= 192 -> {
+            line-length = arith.add(line-length, 1)
+            offset = arith.add(offset, 1)
+        }
+        previous = value
+    }
+    .lines.push('')
+    .line-ready.push(false)
+    .line-lengths.push(line-length)
+    .line-eols.push('')
+    .line-starts.push(line-start)
+    .line-byte-starts.push(text.len-bytes())
+}
+
+buffer.rebuild-starts = () {
+    .line-starts.clear()
+    .line-byte-starts.clear()
+    offset = 0
+    byte-offset = 0
+    i <- [0..self.lines.len()): {
+        .line-starts.push(offset)
+        .line-byte-starts.push(byte-offset)
+        line-length = 0
+        .line-lengths[i]: {
+            ok -> line-length = it
+
+            -> _
+        }
+        line-eol = .line-eol(i)
+        offset = arith.add(offset, arith.add(line-length, line-eol.len()))
+        byte-offset = arith.add(byte-offset, arith.add(.line-text(i).len-bytes(), line-eol.len()))
+    }
+}
+
+buffer.materialize = () (text str) {
+    .text-valid -> {
+        text = .text
+        return
+    }
+    parts []str = []
+    i <- [0..self.lines.len()): {
+        line-text = .line-text(i)
+        line-eol = .line-eol(i)
+        parts.push(line-text)
+        parts.push(line-eol)
+    }
+    .text = parts.join('')
+    .text-valid = true
+    .char-count = .text.len()
+    text = .text
+}
+
+buffer.clamp = () {
+    n = .char-count
+    .cursor < 0 -> .cursor = 0
+    .cursor > n -> .cursor = n
+    .anchor < 0 -> .anchor = 0
+    .anchor > n -> .anchor = n
+}
+
+buffer.selection = () (start i64, end i64) {
+    .clamp()
+    start = .cursor
+    end = .anchor
+    start > end -> {
+        tmp = start
+        start = end
+        end = tmp
+    }
+}
+
+buffer.has-selection = () (yes bool) {
+    .clamp()
+    yes = .cursor != .anchor
+}
+
+buffer.line-at = (offset i64) (line i64) {
+    line = 0
+    low = 0
+    high = arith.sub(.line-starts.len(), 1)
+    (low < high) {
+        middle = arith.add(low, arith.sub(high, low)) >> 1
+        .line-starts[arith.add(middle, 1)]: {
+            ok -> {
+                it <= offset -> low = arith.add(middle, 1)
+
+                it > offset -> high = middle
+            }
+
+            -> _
+        }
+    }
+    line = low
+}
+
+buffer.line-col = () (line i64, col i64) {
+    .clamp()
+    line = .line-at(.cursor)
+    col = .line-starts[line]: {
+        ok -> arith.sub(.cursor, it)
+
+        -> 0
+    }
+}
+
+buffer.line-count = () (count i64) {
+    count = .lines.len()
+}
+
+buffer.line-length = (index i64) (length i64) {
+    length = 0
+    .line-lengths[index]: {
+        ok -> length = it
+
+        -> _
+    }
+}
+
+buffer.line-text = (index i64) (text str) {
+    start = .line-byte-starts[index]: {
+        ok -> it
+
+        -> 0
+    }
+    end = .source-text.len-bytes()
+    .line-byte-starts[arith.add(index, 1)]: {
+        ok -> end = arith.sub(it, .line-eol(index).len())
+
+        -> _
+    }
+    ready = .line-ready[index]: {
+        ok -> it
+
+        -> false
+    }
+    ready -> {
+        text = .lines[index]: {
+            ok -> it
+
+            -> ''
+        }
+        return
+    }
+    sliced = .source-text.slice-bytes(start, end).to-str()
+    sliced: {
+        ok -> text = it
+
+        -> _
+    }
+}
+
+buffer.line-eol = (index i64) (text str) {
+    text = .line-eols[index]: {
+        ok -> it
+
+        -> ''
+    }
+}
+
+buffer.line-raw = (index i64) (text str) {
+    raw = .line-text(index)
+    eol = .line-eol(index)
+    text = raw - eol
+}
+
+buffer.offset-from-line-col = (line i64, col i64) (offset i64) {
+    line < 0 -> line = 0
+    line >= .lines.len() -> line = arith.sub(.lines.len(), 1)
+    offset = 0
+    .line-starts[line]: {
+        ok -> offset = it
+
+        -> _
+    }
+    line-len = 0
+    .line-lengths[line]: {
+        ok -> line-len = it
+
+        -> _
+    }
+    col < 0 -> col = 0
+    col > line-len -> col = line-len
+    offset = arith.add(offset, col)
+}
+
+buffer.move-left = () {
+    .clamp()
+    .has-selection() -> {
+        start, end = .selection()
+        .cursor = start
+        .anchor = start
+        return
+    }
+    .cursor > 0 -> {
+        line, col = .line-col()
+        col == 0 && line > 0 -> {
+            .cursor = arith.sub(.cursor, .line-eol(arith.sub(line, 1)).len())
+        }
+
+        col != 0 || line == 0 -> .cursor = arith.sub(.cursor, 1)
+    }
+    .anchor = .cursor
+}
+
+buffer.move-right = () {
+    .clamp()
+    .has-selection() -> {
+        start, end = .selection()
+        .cursor = end
+        .anchor = end
+        return
+    }
+    .cursor < .char-count -> {
+        line, col = .line-col()
+        length = .line-length(line)
+        col >= length -> {
+            eol-length = .line-eol(line).len()
+            eol-length > 0 -> .cursor = arith.add(.cursor, eol-length)
+            eol-length == 0 -> .cursor = arith.add(.cursor, 1)
+        }
+
+        col < length -> .cursor = arith.add(.cursor, 1)
+    }
+    .anchor = .cursor
+}
+
+buffer.move-up = () {
+    line, col = .line-col()
+    line > 0 -> {
+        line = arith.sub(line, 1)
+    }
+    .cursor = .offset-from-line-col(line, col)
+    .anchor = .cursor
+}
+
+buffer.move-down = () {
+    line, col = .line-col()
+    line < arith.sub(.line-count(), 1) -> {
+        line = arith.add(line, 1)
+    }
+    .cursor = .offset-from-line-col(line, col)
+    .anchor = .cursor
+}
+
+buffer.move-home = () {
+    line, col = .line-col()
+    .cursor = .offset-from-line-col(line, 0)
+    .anchor = .cursor
+}
+
+buffer.move-end = () {
+    line, col = .line-col()
+    len = .line-length(line)
+    .cursor = .offset-from-line-col(line, len)
+    .anchor = .cursor
+}
+
+buffer.select-left = () {
+    .has-selection() == false -> .anchor = .cursor
+    .cursor > 0 -> {
+        line, col = .line-col()
+        col == 0 && line > 0 -> {
+            .cursor = arith.sub(.cursor, .line-eol(arith.sub(line, 1)).len())
+        }
+
+        col != 0 || line == 0 -> .cursor = arith.sub(.cursor, 1)
+    }
+}
+
+buffer.select-right = () {
+    .has-selection() == false -> .anchor = .cursor
+    .cursor < .char-count -> {
+        line, col = .line-col()
+        length = .line-length(line)
+        col >= length -> {
+            eol-length = .line-eol(line).len()
+            eol-length > 0 -> .cursor = arith.add(.cursor, eol-length)
+            eol-length == 0 -> .cursor = arith.add(.cursor, 1)
+        }
+
+        col < length -> .cursor = arith.add(.cursor, 1)
+    }
+}
+
+buffer.select-up = () {
+    .has-selection() == false -> .anchor = .cursor
+    line, col = .line-col()
+    line > 0 -> {
+        line = arith.sub(line, 1)
+    }
+    .cursor = .offset-from-line-col(line, col)
+}
+
+buffer.select-down = () {
+    .has-selection() == false -> .anchor = .cursor
+    line, col = .line-col()
+    line < arith.sub(.line-count(), 1) -> {
+        line = arith.add(line, 1)
+    }
+    .cursor = .offset-from-line-col(line, col)
+}
+
+buffer.select-home = () {
+    .has-selection() == false -> .anchor = .cursor
+    line, col = .line-col()
+    .cursor = .offset-from-line-col(line, 0)
+}
+
+buffer.select-end = () {
+    .has-selection() == false -> .anchor = .cursor
+    line, col = .line-col()
+    len = .line-length(line)
+    .cursor = .offset-from-line-col(line, len)
+}
+
+buffer.select-all = () {
+    .anchor = 0
+    .cursor = .char-count
+}
+
+buffer.selected-text = () (text str) {
+    start, end = .selection()
+    text = .materialize().slice(start, end)
+}
+
+buffer.record = (start i64, end i64, old str, new str, kind i64) {
+    .redo-bytes > 0 -> .history-bytes = arith.sub(.history-bytes, .redo-bytes)
+    .redo-start.clear()
+    .redo-old.clear()
+    .redo-new.clear()
+    .redo-kind.clear()
+    .redo-bytes = 0
+    merge = false
+    merged-start = start
+    merged-old = old
+    merged-new = new
+    .last-undo-kind == kind -> {
+        kind == 1 -> {
+            start == arith.add(.last-undo-start, .last-undo-new-len) && end == start -> {
+                merge = true
+                merged-start = .last-undo-start
+                merged-old = .last-undo-old
+                merged-new = .last-undo-new - new
+            }
+        }
+
+        kind == 2 -> {
+            arith.add(start, 1) == .last-undo-start && end == .last-undo-start -> {
+                merge = true
+                merged-start = start
+                merged-old = old - .last-undo-old
+                merged-new = ''
+            }
+        }
+
+        kind == 3 -> {
+            start == .last-undo-start && .last-undo-new-len == 0 -> {
+                merge = true
+                merged-start = .last-undo-start
+                merged-old = .last-undo-old - old
+                merged-new = ''
+            }
+        }
+    }
+    merge -> {
+        .undo-start.pop()
+        .undo-old.pop()
+        .undo-new.pop()
+        .undo-kind.pop()
+        .history-bytes = arith.sub(arith.sub(.history-bytes, .last-undo-old.len-bytes()), .last-undo-new.len-bytes())
+    }
+    .undo-start.push(merged-start)
+    .undo-old.push(merged-old)
+    .undo-new.push(merged-new)
+    .undo-kind.push(kind)
+    .history-bytes = arith.add(arith.add(.history-bytes, merged-old.len-bytes()), merged-new.len-bytes())
+    .last-undo-kind = kind
+    .last-undo-start = merged-start
+    .last-undo-new-len = merged-new.len()
+    .last-undo-old = merged-old
+    .last-undo-new = merged-new
+    (.undo-start.len() > 1000) || (.history-bytes > 33554432) -> {
+        removed-start = .undo-start.pop()
+        removed-old = .undo-old.pop()
+        removed-new = .undo-new.pop()
+        removed-kind = .undo-kind.pop()
+        oldvalue str = ''
+        newvalue str = ''
+        {
+            oldvalue ?= removed-old
+            newvalue ?= removed-new
+            .history-bytes = arith.sub(arith.sub(.history-bytes, oldvalue.len-bytes()), newvalue.len-bytes())
+        }: {
+            err -> _
+
+            -> _
+        }
+        .last-undo-kind = 0
+    }
+}
+
+buffer.range-text = (start i64, end i64) (text str) {
+    text = ''
+    start >= end -> return
+    start-line = .line-at(start)
+    end-line = .line-at(end)
+    start-col = arith.sub(start, .offset-from-line-col(start-line, 0))
+    end-col = arith.sub(end, .offset-from-line-col(end-line, 0))
+    start-line == end-line -> {
+        raw = .line-raw(start-line)
+        text = raw.slice(start-col, end-col)
+        return
+    }
+    first = .line-raw(start-line)
+    text = first.slice(start-col, first.len())
+    line = arith.add(start-line, 1)
+    (line < end-line) {
+        text = text - .line-raw(line)
+        line = arith.add(line, 1)
+    }
+    ending = .line-raw(end-line)
+    end-col > 0 -> text = text - ending.slice(0, end-col)
+}
+
+buffer.splice-lines = (from i64, until i64, segment parsed-text) {
+    boundary = .line-byte-starts[from]: {
+        ok -> it
+
+        -> 0
+    }
+    count = arith.sub(arith.add(until, 1), from)
+    i <- [0..count): {
+        .lines.remove(from)
+        .line-ready.remove(from)
+        .line-lengths.remove(from)
+        .line-starts.remove(from)
+        .line-byte-starts.remove(from)
+        .line-eols.remove(from)
+    }
+    j <- [0..segment.lines.len()): {
+        line-text = segment.line-text(j)
+        line-eol = segment.line-eol(j)
+        .lines.insert(arith.add(from, j), line-text)
+        .line-ready.insert(arith.add(from, j), true)
+        .line-lengths.insert(arith.add(from, j), line-text.len())
+        .line-starts.insert(arith.add(from, j), 0)
+        .line-byte-starts.insert(arith.add(from, j), boundary)
+        .line-eols.insert(arith.add(from, j), line-eol)
+    }
+}
+
+buffer.reindex-from = (from i64, segment parsed-text, base i64, delta i64) {
+    old-starts []i64 = []
+    i <- [0..self.line-starts.len()): {
+        current = 0
+        .line-starts[i]: {
+            ok -> current = it
+
+            -> _
+        }
+        old-starts.push(current)
+    }
+    .line-starts.clear()
+    i <- [0..from): {
+        current = 0
+        old-starts[i]: {
+            ok -> current = it
+
+            -> _
+        }
+        .line-starts.push(current)
+    }
+    offset = base
+    j <- [0..segment.lines.len()): {
+        .line-starts.push(offset)
+        index = arith.add(from, j)
+        line-length = 0
+        .line-lengths[index]: {
+            ok -> line-length = it
+
+            -> _
+        }
+        line-eol = .line-eol(index)
+        offset = arith.add(offset, arith.add(line-length, line-eol.len()))
+    }
+    i = arith.add(from, segment.lines.len())
+    (i < old-starts.len()) {
+        current = 0
+        old-starts[i]: {
+            ok -> current = it
+
+            -> _
+        }
+        .line-starts.push(arith.add(current, delta))
+        i = arith.add(i, 1)
+    }
+}
+
+buffer.apply-range = (start i64, end i64, replacement str) {
+    .clamp()
+    start < 0 -> start = 0
+    end > .char-count -> end = .char-count
+    start > end -> {
+        tmp = start
+        start = end
+        end = tmp
+    }
+    old = .range-text(start, end)
+    old == replacement -> return
+    start-line = .line-at(start)
+    end-line = .line-at(end)
+    start-base = .offset-from-line-col(start-line, 0)
+    end-base = .offset-from-line-col(end-line, 0)
+    start-col = arith.sub(start, start-base)
+    end-col = arith.sub(end, end-base)
+    start-raw = .line-raw(start-line)
+    prefix = start-raw.slice(0, start-col)
+    end-length = 0
+    .line-lengths[end-line]: {
+        ok -> end-length = it
+
+        -> _
+    }
+    suffix = ''
+    trailing-eol = .line-eol(end-line)
+    end-col <= end-length -> suffix = .line-text(end-line).slice(end-col, end-length)
+    end-col > end-length -> {
+        eol-offset = arith.sub(end-col, end-length)
+        trailing-eol = trailing-eol.slice(eol-offset, trailing-eol.len())
+    }
+    body = [prefix, replacement, suffix].join('')
+    segment parsed-text
+    segment.new()
+    segment.parse(body)
+    segment.finish(trailing-eol)
+    .splice-lines(start-line, end-line, segment)
+    delta = arith.sub(replacement.len(), old.len())
+    .reindex-from(start-line, segment, start-base, delta)
+    .char-count = arith.add(.char-count, delta)
+    .text-valid = false
+    .cursor = arith.add(start, replacement.len())
+    .anchor = .cursor
+}
+
+buffer.replace-range = (start i64, end i64, replacement str, kind i64) {
+    .clamp()
+    start < 0 -> start = 0
+    end > .char-count -> end = .char-count
+    start > end -> {
+        tmp = start
+        start = end
+        end = tmp
+    }
+    old = .range-text(start, end)
+    old == replacement -> return
+    .apply-range(start, end, replacement)
+    .record(start, end, old, replacement, kind)
+    .dirty = true
+    .version = arith.add(.version, 1)
+}
+
+buffer.insert = (text str, kind i64) {
+    start = 0
+    end = 0
+    .selection(start, end)
+    .replace-range(start, end, text, kind)
+}
+
+buffer.backspace = () {
+    start, end = .selection()
+    start != end -> {
+        .replace-range(start, end, '', 2)
+        return
+    }
+    start > 0 -> {
+        line, col = .line-col()
+        col == 0 && line > 0 -> {
+            .replace-range(arith.sub(start, .line-eol(arith.sub(line, 1)).len()), start, '', 2)
+        }
+
+        col != 0 || line == 0 -> .replace-range(arith.sub(start, 1), start, '', 2)
+    }
+}
+
+buffer.delete = () {
+    start, end = .selection()
+    start != end -> {
+        .replace-range(start, end, '', 3)
+        return
+    }
+    end < .char-count -> {
+        line, col = .line-col()
+        length = .line-length(line)
+        col >= length -> {
+            eol-length = .line-eol(line).len()
+            eol-length > 0 -> .replace-range(end, arith.add(end, eol-length), '', 3)
+            eol-length == 0 -> .replace-range(end, arith.add(end, 1), '', 3)
+        }
+
+        col < length -> .replace-range(end, arith.add(end, 1), '', 3)
+    }
+}
+
+buffer.undo = () (changed bool) {
+    changed = false
+    start = 0
+    kind = 0
+    oldtext = ''
+    newtext = ''
+    {
+        start ?= .undo-start.pop()
+        oldtext ?= .undo-old.pop()
+        newtext ?= .undo-new.pop()
+        kind ?= .undo-kind.pop()
+        .apply-range(start, arith.add(start, newtext.len()), oldtext)
+        .cursor = start
+        .anchor = start
+        .redo-start.push(start)
+        .redo-old.push(oldtext)
+        .redo-new.push(newtext)
+        .redo-kind.push(kind)
+        .history-bytes = arith.sub(arith.sub(.history-bytes, oldtext.len-bytes()), newtext.len-bytes())
+        .redo-bytes = arith.add(arith.add(.redo-bytes, oldtext.len-bytes()), newtext.len-bytes())
+        .dirty = true
+        changed = true
+        .last-undo-kind = 0
+        .version = arith.add(.version, 1)
+    }: {
+        err -> _
+
+        -> _
+    }
+}
+
+buffer.redo = () (changed bool) {
+    changed = false
+    start = 0
+    kind = 0
+    oldtext = ''
+    newtext = ''
+    {
+        start ?= .redo-start.pop()
+        oldtext ?= .redo-old.pop()
+        newtext ?= .redo-new.pop()
+        kind ?= .redo-kind.pop()
+        .apply-range(start, arith.add(start, oldtext.len()), newtext)
+        .cursor = arith.add(start, newtext.len())
+        .anchor = .cursor
+        .undo-start.push(start)
+        .undo-old.push(oldtext)
+        .undo-new.push(newtext)
+        .undo-kind.push(kind)
+        .redo-bytes = arith.sub(arith.sub(.redo-bytes, oldtext.len-bytes()), newtext.len-bytes())
+        .history-bytes = arith.add(arith.add(.history-bytes, oldtext.len-bytes()), newtext.len-bytes())
+        .dirty = true
+        changed = true
+        .last-undo-kind = 0
+        .version = arith.add(.version, 1)
+    }: {
+        err -> _
+
+        -> _
+    }
+}
+
+buffer.mark-saved = () {
+    .dirty = false
+    .saved-version = .version
+}
+
+buffer.set-path = (path str) {
+    .path = path
+}
+
+buffer.capture-file-info = () {
+    .path == '' -> return
+    .file-mode = terminal.stat-field(.path, 0)
+    .file-size = terminal.stat-field(.path, 1)
+    .file-mtime = terminal.stat-field(.path, 2)
+    .file-mtime-ns = terminal.stat-field(.path, 3)
+    .file-ctime = terminal.stat-field(.path, 4)
+    .file-ctime-ns = terminal.stat-field(.path, 5)
+    .file-ino = terminal.stat-field(.path, 6)
+    .file-dev = terminal.stat-field(.path, 7)
+    .file-nlink = terminal.stat-field(.path, 8)
+    .file-hash = terminal.hash-file(.path)
+    .has-file-info = true
+}
+
+buffer.external-changed = () (changed bool) {
+    changed = false
+    .has-file-info == false -> return
+    .path == '' -> return
+    terminal.stat-field(.path, 1) != .file-size -> {
+        changed = true
+        return
+    }
+    terminal.stat-field(.path, 2) != .file-mtime -> {
+        changed = true
+        return
+    }
+    terminal.stat-field(.path, 3) != .file-mtime-ns -> {
+        changed = true
+        return
+    }
+    terminal.stat-field(.path, 4) != .file-ctime -> {
+        changed = true
+        return
+    }
+    terminal.stat-field(.path, 5) != .file-ctime-ns -> {
+        changed = true
+        return
+    }
+    terminal.stat-field(.path, 6) != .file-ino -> {
+        changed = true
+        return
+    }
+    terminal.stat-field(.path, 7) != .file-dev -> {
+        changed = true
+        return
+    }
+    terminal.stat-field(.path, 8) != .file-nlink -> {
+        changed = true
+        return
+    }
+    terminal.hash-file(.path) != .file-hash -> changed = true
+}
+
+buffer.find = (needle str, from i64, case-sensitive bool) (pos i64) {
+    pos = -1
+    needle == '' -> return
+    source = .materialize()
+    pos = source.index-from(needle, from)
+    ! case-sensitive -> {
+        pos = source.to-lower().index-from(needle.to-lower(), from)
+    }
+}
+
+buffer.replace-all = (needle str, replacement str, case-sensitive bool) (count i64) {
+    count = 0
+    needle == '' -> return
+    searchable = .materialize()
+    target = needle
+    ! case-sensitive -> {
+        searchable = searchable.to-lower()
+        target = target.to-lower()
+    }
+    result = ''
+    rest = searchable
+    source = .materialize()
+    offset = 0
+    (rest.len() > 0) {
+        found = rest.index(target)
+        found < 0 -> break
+        result = result - source.slice(offset, arith.add(offset, found)) - replacement
+        offset = arith.add(arith.add(offset, found), target.len())
+        rest = rest.slice(arith.add(found, target.len()), rest.len())
+        count = arith.add(count, 1)
+    }
+    count > 0 -> {
+        result = result - source.slice(offset, source.len())
+        .replace-range(0, source.len(), result, 5)
+        .cursor = 0
+        .anchor = 0
+    }
+}

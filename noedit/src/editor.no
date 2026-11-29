@@ -1,0 +1,837 @@
+; Application controller and non-modal editor interaction.
+
+# /noedit/src/model/buffer
+# /noedit/src/io/files
+# /noedit/src/platform/terminal
+# /noedit/src/render/renderer _
+# /noedit/src/tui/input
+# /noedit/src/tui/keymap
+# /noedit/src/tui/layout _
+# /noedit/src/tui/mouse
+# /noedit/src/util/arith
+
+PROMPT-NONE = 0
+PROMPT-OPEN = 1
+PROMPT-SAVE-AS = 2
+PROMPT-FIND = 3
+PROMPT-REPLACE-FIND = 4
+PROMPT-REPLACE-WITH = 5
+PROMPT-COMMAND = 6
+PROMPT-CONFIRM-QUIT = 7
+PROMPT-CONFIRM-OVERWRITE = 8
+PROMPT-CONFIRM-LARGE = 9
+
+base-name = (path str) (name str) {
+    name = path
+    parts = path.split('/')
+    raw = parts[arith.sub(parts.len(), 1)]
+    raw: {
+        ok -> name = it
+
+        -> _
+    }
+    name == '' -> name = 'Untitled'
+}
+
+editor {
+    current buffer
+    tabs []buffer
+    active i64
+    running bool
+    help bool
+    prompt-kind i64
+    prompt-label str
+    prompt str
+    pending-path str
+    pending-close bool
+    message str
+    clipboard str
+    find-text str
+    replace-text str
+    case-sensitive bool
+    top i64
+    scroll i64
+    rows i64
+    cols i64
+    wrap bool
+    numbers bool
+    mouse-enabled bool
+    color-mode i64
+    dragging bool
+    mouse mouse.mouse-state
+    lay layout.layout
+    ren renderer.renderer
+}
+
+editor.init = (mouse-enabled bool, color-mode i64) {
+    .current.new()
+    .tabs.clear()
+    .active = 0
+    .running = true
+    .help = false
+    .prompt-kind = PROMPT-NONE
+    .prompt-label = ''
+    .prompt = ''
+    .pending-path = ''
+    .pending-close = false
+    .message = ''
+    .clipboard = ''
+    .find-text = ''
+    .replace-text = ''
+    .case-sensitive = true
+    .top = 0
+    .scroll = 0
+    .rows = 24
+    .cols = 80
+    .wrap = true
+    .numbers = true
+    .mouse-enabled = mouse-enabled
+    .color-mode = color-mode
+    .dragging = false
+    .mouse.new()
+    .lay.new()
+    .ren.new()
+    .ren.color-mode = color-mode
+}
+
+editor.push-current = () {
+    .tabs.len() == 0 -> {
+        .tabs.push(.current)
+        return
+    }
+    .tabs[.active]: {
+        ok -> it = .current
+
+        -> _
+    }
+}
+
+editor.activate = (index i64) {
+    index < 0 -> return
+    index >= .tabs.len() -> return
+    index == .active -> return
+    .push-current()
+    .active = index
+    .tabs[index]: {
+        ok -> .current = it
+
+        -> _
+    }
+    .top = 0
+    .scroll = 0
+    .message = ''
+    .ren.invalidate()
+}
+
+editor.add-empty = () {
+    .tabs.len() > 0 -> .push-current()
+    fresh buffer
+    fresh.new()
+    .current = fresh
+    .tabs.push(.current)
+    .active = arith.sub(.tabs.len(), 1)
+    .top = 0
+    .scroll = 0
+    .message = ''
+    .ren.invalidate()
+}
+
+editor.add-path = (path str) {
+    .load-path(path, false)
+}
+
+editor.load-path = (path str, confirmed bool) {
+    result file-result
+    result.new()
+    confirmed -> {
+        size = terminal.stat-field(path, 1)
+        result.load-with-limit(path - '', arith.add(size, 1))
+    }
+
+    ! confirmed -> result.load(path - '')
+    result.code == -3 && ! confirmed -> {
+        .pending-path = path
+        .prompt-kind = PROMPT-CONFIRM-LARGE
+        .prompt-label = 'File exceeds 64 MiB. Load anyway? [y/N] '
+        .prompt = ''
+        return
+    }
+    result.code != 0 && result.code != 2 -> {
+        .message = result.message
+        return
+    }
+    .tabs.len() > 0 -> .push-current()
+    fresh buffer
+    fresh.new()
+    result.code == 2 -> fresh.set-path(path - '')
+    result.code != 2 -> {
+        fresh.load-text(result.text)
+        fresh.set-path(path - '')
+        fresh.text.index('\r\n') >= 0 -> fresh.eol = '\r\n'
+        fresh.capture-file-info()
+    }
+    .current = fresh
+    .tabs.push(.current)
+    .active = arith.sub(.tabs.len(), 1)
+    .top = 0
+    .scroll = 0
+    .message = ''
+    .ren.invalidate()
+}
+
+editor.reload-current = () {
+    .current.path == '' -> {
+        .message = 'current buffer has no path'
+        return
+    }
+    result file-result
+    result.new()
+    result.load(.current.path - '')
+    result.code != 0 -> {
+        .message = result.message
+        return
+    }
+    fresh buffer
+    fresh.new()
+    fresh.load-text(result.text)
+    fresh.set-path(.current.path - '')
+    fresh.text.index('\r\n') >= 0 -> fresh.eol = '\r\n'
+    fresh.capture-file-info()
+    .current = fresh
+    .tabs[.active]: {
+        ok -> it = fresh
+
+        -> _
+    }
+    .top = 0
+    .message = 'reloaded'
+    .ren.invalidate()
+}
+
+editor.request-close = () {
+    .current.dirty -> {
+        .pending-close = true
+        .prompt-kind = PROMPT-CONFIRM-QUIT
+        .prompt-label = 'Unsaved changes. Close? [y/N] '
+        .prompt = ''
+        return
+    }
+    .close-active-now()
+}
+
+editor.close-active-now = () {
+    .tabs.len() <= 1 -> {
+        .running = false
+        return
+    }
+    .push-current()
+    last = arith.sub(.tabs.len(), 1)
+    .active != last -> {
+        lastbuf buffer
+        .tabs[last]: {
+            ok -> lastbuf = it
+
+            -> _
+        }
+        .tabs[.active]: {
+            ok -> it = lastbuf
+
+            -> _
+        }
+    }
+    .tabs.pop()
+    .active >= .tabs.len() -> .active = arith.sub(.tabs.len(), 1)
+    .tabs[.active]: {
+        ok -> .current = it
+
+        -> _
+    }
+    .top = 0
+    .scroll = 0
+    .message = ''
+    .ren.invalidate()
+}
+
+editor.request-save = () {
+    .current.path == '' -> {
+        .prompt-kind = PROMPT-SAVE-AS
+        .prompt-label = 'Save as: '
+        .prompt = ''
+        return
+    }
+    .perform-save(.current.path, false)
+}
+
+editor.perform-save = (path str, force bool) {
+    path == '' -> {
+        .message = 'save path is empty'
+        return
+    }
+    ! force && .current.path != '' && .current.path == path && .current.external-changed() -> {
+        .pending-path = path
+        .prompt-kind = PROMPT-CONFIRM-OVERWRITE
+        .prompt-label = 'File changed externally. Overwrite? [y/N] '
+        .prompt = ''
+        return
+    }
+    ! force && .current.path != path && terminal.stat-field(path, 1) >= 0 -> {
+        .pending-path = path
+        .prompt-kind = PROMPT-CONFIRM-OVERWRITE
+        .prompt-label = 'Target exists. Overwrite? [y/N] '
+        .prompt = ''
+        return
+    }
+    code = files.save(path - '', .current.materialize())
+    message = files.message(code)
+    code == 0 -> {
+        .current.set-path(path - '')
+        .current.mark-saved()
+        .current.capture-file-info()
+        .message = 'saved'
+    }
+    code == -10 -> {
+        .current.set-path(path - '')
+        .current.capture-file-info()
+        .message = message
+    }
+    code != 0 && code != -10 -> .message = message
+}
+
+editor.find-next = () {
+    .find-text == '' -> return
+    from = arith.add(.current.cursor, 1)
+    from >= .current.char-count -> from = 0
+    pos = .current.find(.find-text, from, .case-sensitive)
+    pos < 0 && from > 0 -> pos = .current.find(.find-text, 0, .case-sensitive)
+    pos < 0 -> {
+        .message = 'not found'
+        return
+    }
+    .current.anchor = pos
+    .current.cursor = arith.add(pos, .find-text.len())
+    .message = 'found'
+}
+
+editor.find-prev = () {
+    .find-text == '' -> return
+    from = arith.sub(.current.cursor, .find-text.len())
+    from < 0 -> from = 0
+    source = .current.materialize().slice(0, from)
+    needle = .find-text
+    .case-sensitive == false -> {
+        source = source.to-lower()
+        needle = needle.to-lower()
+    }
+    pos = source.rindex(needle)
+    pos < 0 -> {
+        source = .current.materialize()
+        needle = .find-text
+        .case-sensitive == false -> {
+            source = source.to-lower()
+            needle = needle.to-lower()
+        }
+        pos = source.rindex(needle)
+    }
+    pos < 0 -> {
+        .message = 'not found'
+        return
+    }
+    .current.anchor = pos
+    .current.cursor = arith.add(pos, .find-text.len())
+    .message = 'found'
+}
+
+editor.tabbar = () (bar str) {
+    bar = ''
+    .tabs.len() <= 1 -> return
+    i <- [0..self.tabs.len()): {
+        name = 'Untitled'
+        .tabs[i]: {
+            ok -> {
+                name = it.path
+                name == '' -> name = 'Untitled'
+            }
+
+            -> _
+        }
+        i == .active -> bar = bar - '[' - name - '] '
+        i != .active -> bar = bar - ' ' - name - ' '
+    }
+}
+
+editor.status = () (status str) {
+    name = 'Untitled'
+    .current.path != '' -> name = base-name(.current.path)
+    dirty = ' '
+    .current.dirty -> dirty = '*'
+    line, col = .current.line-col()
+    line = arith.add(line, 1)
+    col = arith.add(col, 1)
+    eol = 'LF'
+    .current.eol == '\r\n' -> eol = 'CRLF'
+    mouse = 'keyboard'
+    .mouse-enabled -> mouse = 'mouse'
+    status = name - ' ' - dirty - '  ' - line.to-str() - ':' - col.to-str() - '  UTF-8  ' - eol - '  ' - mouse
+    .message != '' -> status = status - '  ' - .message
+    status = status - '  Ctrl-S save  Ctrl-Q quit  Ctrl-G help'
+}
+
+editor.prompt-display = () (text str) {
+    text = ''
+    .prompt-kind != PROMPT-NONE -> {
+        text = [.prompt-label, .prompt].join('')
+    }
+}
+
+editor.frame = () {
+    packed = terminal.size-packed(fs.STDIN-FD)
+    rows = packed >> 16
+    cols = packed & 65535
+    rows < 2 -> rows = 2
+    cols < 4 -> cols = 4
+    rows != .rows || cols != .cols -> {
+        .rows = rows
+        .cols = cols
+        .ren.invalidate()
+    }
+    bar = .tabbar()
+    editorrows = arith.sub(rows, 1)
+    bar != '' -> editorrows = arith.sub(editorrows, 1)
+    editorrows < 1 -> editorrows = 1
+    .lay.build(.current, editorrows, cols, .top, .wrap, .numbers, .scroll)
+    newtop = .lay.ensure-visible(.current, .top)
+    newscroll = .lay.scroll
+    newtop != .top || newscroll != .scroll -> {
+        .top = newtop
+        .scroll = newscroll
+        .lay.build(.current, editorrows, cols, .top, .wrap, .numbers, .scroll)
+    }
+    .ren.render(.current, .lay, bar, .status(), .prompt-display(), .help)
+}
+
+editor.submit-prompt = () {
+    {
+        .prompt-kind == PROMPT-OPEN -> {
+            path = .prompt
+            .prompt-kind = PROMPT-NONE
+            .prompt = ''
+            .add-path(path)
+        }
+
+        .prompt-kind == PROMPT-SAVE-AS -> {
+            path = .prompt
+            .prompt-kind = PROMPT-NONE
+            .prompt = ''
+            .perform-save(path, false)
+        }
+
+        .prompt-kind == PROMPT-FIND -> {
+            .find-text = .prompt
+            .prompt-kind = PROMPT-NONE
+            .prompt = ''
+            .find-next()
+        }
+
+        .prompt-kind == PROMPT-REPLACE-FIND -> {
+            .find-text = .prompt
+            .prompt-kind = PROMPT-REPLACE-WITH
+            .prompt-label = 'Replace with: '
+            .prompt = ''
+        }
+
+        .prompt-kind == PROMPT-REPLACE-WITH -> {
+            .replace-text = .prompt
+            .prompt-kind = PROMPT-NONE
+            .prompt = ''
+            count = .current.replace-all(.find-text, .replace-text, .case-sensitive)
+            .message = 'replaced ' - count.to-str()
+        }
+
+        .prompt-kind == PROMPT-COMMAND -> {
+            command = .prompt
+            .prompt-kind = PROMPT-NONE
+            .prompt = ''
+            .run-command(command)
+        }
+
+        .prompt-kind == PROMPT-CONFIRM-QUIT -> {
+            answer = .prompt
+            .prompt-kind = PROMPT-NONE
+            .prompt = ''
+            answer.to-lower() == 'y' -> {
+                .pending-close = false
+                .close-active-now()
+            }
+        }
+
+        .prompt-kind == PROMPT-CONFIRM-OVERWRITE -> {
+            answer = .prompt
+            path = .pending-path
+            .prompt-kind = PROMPT-NONE
+            .prompt = ''
+            .pending-path = ''
+            answer.to-lower() == 'y' -> .perform-save(path, true)
+        }
+
+        .prompt-kind == PROMPT-CONFIRM-LARGE -> {
+            answer = .prompt
+            path = .pending-path
+            .prompt-kind = PROMPT-NONE
+            .prompt = ''
+            .pending-path = ''
+            answer.to-lower() == 'y' -> .load-path(path, true)
+        }
+
+        -> _
+    }
+}
+
+editor.run-command = (command str) {
+    parts = command.split(' ')
+    action = ''
+    parts[0]: {
+        ok -> action = it
+
+        -> _
+    }
+    arg1 = ''
+    arg2 = ''
+    parts.len() > 1 -> {
+        parts[1]: {
+            ok -> arg1 = it
+
+            -> _
+        }
+    }
+    parts.len() > 2 -> {
+        parts[2]: {
+            ok -> arg2 = it
+
+            -> _
+        }
+    }
+    {
+        action == 'save' -> .request-save()
+
+        action == 'saveas' -> {
+            .prompt-kind = PROMPT-SAVE-AS
+            .prompt-label = 'Save as: '
+            .prompt = arg1
+        }
+
+        action == 'open' -> {
+            arg1 == '' -> {
+                .prompt-kind = PROMPT-OPEN
+                .prompt-label = 'Open: '
+                .prompt = ''
+            }
+
+            -> .add-path(arg1)
+        }
+
+        action == 'new' -> .add-empty()
+
+        action == 'reload' -> .reload-current()
+
+        action == 'icase' -> {
+            .case-sensitive = .case-sensitive == false
+            .message = 'case-sensitive search'
+            .case-sensitive == false -> .message = 'case-insensitive search'
+        }
+
+        action == 'quit' -> .request-close()
+
+        action == 'find' -> {
+            .find-text = arg1
+            .find-next()
+        }
+
+        action == 'replace' -> {
+            .find-text = arg1
+            .replace-text = arg2
+            count = .current.replace-all(arg1, arg2, .case-sensitive)
+            .message = 'replaced ' - count.to-str()
+        }
+
+        action == 'wrap' -> {
+            .wrap = .wrap == false
+            .scroll = 0
+            .ren.invalidate()
+        }
+
+        action == 'numbers' -> {
+            .numbers = .numbers == false
+            .ren.invalidate()
+        }
+
+        action == 'mouse' -> {
+            .mouse-enabled = .mouse-enabled == false
+            .message = 'mouse setting applies after restart'
+        }
+
+        -> .message = 'unknown command'
+    }
+}
+
+editor.handle-prompt-key = (key i64, mods i64) {
+    {
+        (.prompt-kind == PROMPT-CONFIRM-QUIT || .prompt-kind == PROMPT-CONFIRM-OVERWRITE || .prompt-kind == PROMPT-CONFIRM-LARGE) && (key == 121 || key == 89) -> {
+            .prompt = 'y'
+            .submit-prompt()
+            return
+        }
+
+        (.prompt-kind == PROMPT-CONFIRM-QUIT || .prompt-kind == PROMPT-CONFIRM-OVERWRITE || .prompt-kind == PROMPT-CONFIRM-LARGE) && (key == 110 || key == 78) -> {
+            .prompt-kind = PROMPT-NONE
+            .prompt = ''
+            return
+        }
+
+        key == input.KEY-ESC -> {
+            .prompt-kind = PROMPT-NONE
+            .prompt = ''
+        }
+
+        key == 13 -> .submit-prompt()
+
+        key == 127 -> {
+            .prompt.len() > 0 -> .prompt = .prompt.slice(0, arith.sub(.prompt.len(), 1))
+        }
+
+        mods & input.MOD-CTRL != 0 && key == 97 -> .prompt = ''
+
+        mods & input.MOD-CTRL == 0 && mods & input.MOD-ALT == 0 && key >= 32 -> {
+            c char = key
+            suffix = c.to-str()
+            .prompt = [.prompt, suffix].join('')
+        }
+
+        -> _
+    }
+}
+
+editor.handle-key = (key i64, mods i64) {
+    .prompt-kind != PROMPT-NONE -> {
+        .handle-prompt-key(key, mods)
+        return
+    }
+    .help -> {
+        key == input.KEY-ESC -> .help = false
+        mods & input.MOD-CTRL != 0 && key == 103 -> .help = false
+        return
+    }
+    cmd = keymap.command(key, mods)
+    {
+        cmd == keymap.CMD-NONE -> return
+
+        cmd == keymap.CMD-INSERT -> {
+            c char = key
+            .current.insert(c.to-str(), 1)
+        }
+
+        cmd == keymap.CMD-SAVE -> .request-save()
+
+        cmd == keymap.CMD-QUIT -> .request-close()
+
+        cmd == keymap.CMD-OPEN -> {
+            .prompt-kind = PROMPT-OPEN
+            .prompt-label = 'Open: '
+            .prompt = ''
+        }
+
+        cmd == keymap.CMD-NEW -> .add-empty()
+
+        cmd == keymap.CMD-FIND -> {
+            .prompt-kind = PROMPT-FIND
+            .prompt-label = 'Find: '
+            .prompt = .find-text
+        }
+
+        cmd == keymap.CMD-REPLACE -> {
+            .prompt-kind = PROMPT-REPLACE-FIND
+            .prompt-label = 'Find: '
+            .prompt = .find-text
+        }
+
+        cmd == keymap.CMD-HELP -> .help = .help == false
+
+        cmd == keymap.CMD-COMMAND -> {
+            .prompt-kind = PROMPT-COMMAND
+            .prompt-label = 'Command: '
+            .prompt = ''
+        }
+
+        cmd == keymap.CMD-UNDO -> .current.undo()
+
+        cmd == keymap.CMD-REDO -> .current.redo()
+
+        cmd == keymap.CMD-COPY -> {
+            .current.has-selection() -> .clipboard = .current.selected-text()
+
+            .current.has-selection() == false -> .message = 'no selection'
+        }
+
+        cmd == keymap.CMD-CUT -> {
+            .current.has-selection() -> {
+                .clipboard = .current.selected-text()
+                .current.delete()
+            }
+
+            -> .message = 'no selection'
+        }
+
+        cmd == keymap.CMD-PASTE -> {
+            .clipboard.len-bytes() <= 8388608 -> .current.insert(.clipboard, 4)
+
+            .clipboard.len-bytes() > 8388608 -> .message = 'paste exceeds 8 MiB'
+        }
+
+        cmd == keymap.CMD-NEXT-TAB -> {
+            next = arith.add(.active, 1)
+            next >= .tabs.len() -> next = 0
+            .activate(next)
+        }
+
+        cmd == keymap.CMD-PREV-TAB -> {
+            previous = arith.sub(.active, 1)
+            previous < 0 -> previous = arith.sub(.tabs.len(), 1)
+            .activate(previous)
+        }
+
+        cmd == keymap.CMD-CLOSE-TAB -> .request-close()
+
+        cmd == keymap.CMD-ESC -> {
+            .current.anchor = .current.cursor
+            .message = ''
+        }
+
+        cmd == keymap.CMD-ENTER -> .current.insert(.current.eol, 1)
+
+        cmd == keymap.CMD-BACKSPACE -> .current.backspace()
+
+        cmd == keymap.CMD-DELETE -> .current.delete()
+
+        cmd == keymap.CMD-LEFT -> .current.move-left()
+
+        cmd == keymap.CMD-RIGHT -> .current.move-right()
+
+        cmd == keymap.CMD-UP -> .current.move-up()
+
+        cmd == keymap.CMD-DOWN -> .current.move-down()
+
+        cmd == keymap.CMD-HOME -> .current.move-home()
+
+        cmd == keymap.CMD-END -> .current.move-end()
+
+        cmd == keymap.CMD-SELECT-LEFT -> .current.select-left()
+
+        cmd == keymap.CMD-SELECT-RIGHT -> .current.select-right()
+
+        cmd == keymap.CMD-SELECT-UP -> .current.select-up()
+
+        cmd == keymap.CMD-SELECT-DOWN -> .current.select-down()
+
+        cmd == keymap.CMD-SELECT-HOME -> .current.select-home()
+
+        cmd == keymap.CMD-SELECT-END -> .current.select-end()
+
+        cmd == keymap.CMD-SELECT-ALL -> .current.select-all()
+
+        cmd == keymap.CMD-FIND-NEXT -> .find-next()
+
+        cmd == keymap.CMD-FIND-PREV -> .find-prev()
+
+        cmd == keymap.CMD-PAGE-UP -> {
+            i <- [0..self.lay.height): {
+                .current.move-up()
+            }
+            .top = arith.sub(.top, .lay.height)
+            .top < 0 -> .top = 0
+        }
+
+        cmd == keymap.CMD-PAGE-DOWN -> {
+            i <- [0..self.lay.height): {
+                .current.move-down()
+            }
+            .top = arith.add(.top, .lay.height)
+        }
+
+        -> _
+    }
+}
+
+editor.handle-mouse = (button i64, x i64, y i64, mods i64) {
+    .mouse-enabled == false -> return
+    .prompt-kind != PROMPT-NONE || .help -> return
+    button == mouse.MOUSE-WHEEL-UP -> {
+        y == 0 && .tabs.len() > 1 -> .activate(arith.sub(.active, 1))
+        y != 0 -> .top = arith.sub(.top, 3)
+        .top < 0 -> .top = 0
+        return
+    }
+    button == mouse.MOUSE-WHEEL-DOWN -> {
+        y == 0 && .tabs.len() > 1 -> .activate(arith.add(.active, 1))
+        y != 0 -> .top = arith.add(.top, 3)
+        return
+    }
+    y == 0 && .tabs.len() > 1 -> {
+        button & mouse.MOUSE-RELEASE == 0 -> {
+            width = arith.div(.cols, .tabs.len())
+            width < 1 -> width = 1
+            .activate(arith.div(x, width))
+        }
+        return
+    }
+    editorstart = 0
+    .tabs.len() > 1 -> editorstart = 1
+    row = arith.sub(y, editorstart)
+    offset = .lay.offset-at(.current, x, row)
+    button & mouse.MOUSE-RELEASE != 0 -> {
+        .dragging = false
+        return
+    }
+    button & mouse.MOUSE-MOTION != 0 -> {
+        .dragging -> .current.cursor = offset
+        return
+    }
+    button == mouse.MOUSE-LEFT -> {
+        .dragging = true
+        count = .mouse.click-count(button, x, y, terminal.monotonic-ms())
+        {
+            count == 2 -> {
+                start, end = mouse.word-range(.current.materialize(), offset)
+                .current.anchor = start
+                .current.cursor = end
+            }
+
+            count >= 3 -> {
+                start, end = mouse.line-range(.current.materialize(), offset)
+                .current.anchor = start
+                .current.cursor = end
+            }
+
+            -> {
+                .current.anchor = offset
+                .current.cursor = offset
+            }
+        }
+    }
+}
+
+editor.handle-event = (kind i64, key i64, mods i64, text str, button i64, x i64, y i64) {
+    {
+        kind == input.EVENT-KEY -> .handle-key(key, mods)
+
+        kind == input.EVENT-PASTE -> {
+            text.len-bytes() <= 8388608 -> .current.insert(text, 4)
+
+            text.len-bytes() > 8388608 -> .message = 'paste exceeds 8 MiB'
+        }
+
+        kind == input.EVENT-MOUSE -> .handle-mouse(button, x, y, mods)
+
+        kind == input.EVENT-RESIZE -> .ren.invalidate()
+
+        -> _
+    }
+}

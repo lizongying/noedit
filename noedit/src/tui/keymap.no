@@ -1,0 +1,147 @@
+; Default non-modal key bindings.
+
+# /noedit/src/tui/input
+
+CMD-NONE = 0
+CMD-INSERT = 1
+CMD-SAVE = 2
+CMD-QUIT = 3
+CMD-OPEN = 4
+CMD-NEW = 5
+CMD-FIND = 6
+CMD-REPLACE = 7
+CMD-HELP = 8
+CMD-COMMAND = 9
+CMD-UNDO = 10
+CMD-REDO = 11
+CMD-COPY = 12
+CMD-PASTE = 13
+CMD-CUT = 14
+CMD-NEXT-TAB = 15
+CMD-PREV-TAB = 16
+CMD-CLOSE-TAB = 17
+CMD-ESC = 18
+CMD-ENTER = 19
+CMD-BACKSPACE = 20
+CMD-DELETE = 21
+CMD-LEFT = 22
+CMD-RIGHT = 23
+CMD-UP = 24
+CMD-DOWN = 25
+CMD-HOME = 26
+CMD-END = 27
+CMD-PAGE-UP = 28
+CMD-PAGE-DOWN = 29
+CMD-SELECT-LEFT = 30
+CMD-SELECT-RIGHT = 31
+CMD-SELECT-UP = 32
+CMD-SELECT-DOWN = 33
+CMD-SELECT-HOME = 34
+CMD-SELECT-END = 35
+CMD-SELECT-ALL = 36
+CMD-FIND-NEXT = 37
+CMD-FIND-PREV = 38
+
+command = (key i64, mods i64) (cmd i64) {
+    cmd = CMD-NONE
+    mods & input.MOD-CTRL != 0 -> {
+        {
+            key == 115 -> cmd = CMD-SAVE
+
+            key == 113 -> cmd = CMD-QUIT
+
+            key == 111 -> cmd = CMD-OPEN
+
+            key == 110 -> cmd = CMD-NEW
+
+            key == 102 -> cmd = CMD-FIND
+
+            key == 104 -> cmd = CMD-REPLACE
+
+            key == 103 -> cmd = CMD-HELP
+
+            key == 101 -> cmd = CMD-COMMAND
+
+            key == 122 -> cmd = CMD-UNDO
+
+            key == 121 -> cmd = CMD-REDO
+
+            key == 99 -> cmd = CMD-COPY
+
+            key == 118 -> cmd = CMD-PASTE
+
+            key == 120 -> cmd = CMD-CUT
+
+            key == 119 -> cmd = CMD-CLOSE-TAB
+
+            key == 97 -> cmd = CMD-SELECT-ALL
+
+            -> cmd = CMD-NONE
+        }
+        return
+    }
+    mods & input.MOD-ALT != 0 -> return
+    {
+        key == input.KEY-ESC -> cmd = CMD-ESC
+
+        key == 13 -> cmd = CMD-ENTER
+
+        key == 9 -> cmd = CMD-INSERT
+
+        key == 127 -> cmd = CMD-BACKSPACE
+
+        key == input.KEY-DELETE -> cmd = CMD-DELETE
+
+        key == input.KEY-LEFT -> {
+            mods & input.MOD-SHIFT != 0 -> cmd = CMD-SELECT-LEFT
+
+            -> cmd = CMD-LEFT
+        }
+
+        key == input.KEY-RIGHT -> {
+            mods & input.MOD-SHIFT != 0 -> cmd = CMD-SELECT-RIGHT
+
+            -> cmd = CMD-RIGHT
+        }
+
+        key == input.KEY-UP -> {
+            mods & input.MOD-SHIFT != 0 -> cmd = CMD-SELECT-UP
+
+            -> cmd = CMD-UP
+        }
+
+        key == input.KEY-DOWN -> {
+            mods & input.MOD-SHIFT != 0 -> cmd = CMD-SELECT-DOWN
+
+            -> cmd = CMD-DOWN
+        }
+
+        key == input.KEY-HOME -> {
+            mods & input.MOD-SHIFT != 0 -> cmd = CMD-SELECT-HOME
+
+            -> cmd = CMD-HOME
+        }
+
+        key == input.KEY-END -> {
+            mods & input.MOD-SHIFT != 0 -> cmd = CMD-SELECT-END
+
+            -> cmd = CMD-END
+        }
+
+        key == input.KEY-PAGE-UP -> cmd = CMD-PAGE-UP
+
+        key == input.KEY-PAGE-DOWN -> cmd = CMD-PAGE-DOWN
+
+        key == input.KEY-F3 -> {
+            mods & input.MOD-SHIFT != 0 -> cmd = CMD-FIND-PREV
+
+            -> cmd = CMD-FIND-NEXT
+        }
+
+        key == input.KEY-CTRL-TAB -> cmd = CMD-NEXT-TAB
+
+        key == input.KEY-CTRL-SHIFT-TAB -> cmd = CMD-PREV-TAB
+
+        -> cmd = CMD-INSERT
+    }
+}

@@ -1,0 +1,67 @@
+; Unicode code-point and display-width helpers.
+
+# /noedit/src/platform/terminal
+# /noedit/src/util/arith
+
+codepoint-at = (text str, index i64) (cp i64, ok bool) {
+    cp = 0
+    ok = false
+    raw = text[index]
+    raw: {
+        ok -> {
+            cp = it
+            ok = true
+        }
+
+        -> _
+    }
+}
+
+char-width = (cp i64) (columns i64) {
+    columns = terminal.width(cp)
+}
+
+text-width = (text str, tab-width i64) (columns i64) {
+    columns = 0
+    byte-pos = 0
+    byte-count = text.len-bytes()
+    (byte-pos < byte-count) {
+        cp, byte-length = text.decode-cp(byte-pos)
+        {
+            cp == 9 -> {
+                spaces = arith.sub(tab-width, columns % tab-width)
+                columns = arith.add(columns, spaces)
+            }
+
+            -> columns = arith.add(columns, char-width(cp))
+        }
+        byte-pos = arith.add(byte-pos, byte-length)
+    }
+}
+
+sanitize = (text str) (safe str) {
+    safe = ''
+    i <- [0..text.len()): {
+        cp, ok = codepoint-at(text, i)
+        ! ok -> continue
+        {
+            cp < 32 || cp == 127 || (cp >= 128 && cp <= 159) -> {
+                {
+                    cp == 10 -> safe = safe - '\\n'
+
+                    cp == 13 -> safe = safe - '\\r'
+
+                    cp == 9 -> safe = safe - '\\t'
+
+                    cp == 27 -> safe = safe - '<ESC>'
+
+                    cp >= 128 && cp <= 159 -> safe = safe - '<U+' - cp.to-str() - '>'
+
+                    -> safe = safe - '^' - cp.to-str()
+                }
+            }
+
+            -> safe = safe - text.slice(i, arith.add(i, 1))
+        }
+    }
+}

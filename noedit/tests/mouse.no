@@ -1,0 +1,18 @@
+# /noedit/src/tui/mouse
+# /noedit/testutil/harness
+
+state mouse.mouse-state
+state.new()
+harness.check(state.click-count(mouse.MOUSE-LEFT, 3, 4, 1000) == 1, 'first click')
+harness.check(state.click-count(mouse.MOUSE-LEFT, 3, 4, 1100) == 2, 'double click')
+harness.check(state.click-count(mouse.MOUSE-LEFT, 3, 4, 1300) == 3, 'triple click')
+harness.check(state.click-count(mouse.MOUSE-LEFT, 3, 4, 1800) == 1, 'click timeout')
+harness.check(state.click-count(mouse.MOUSE-LEFT, 9, 4, 1900) == 1, 'click position reset')
+
+start, end = mouse.word-range('hello world', 7)
+harness.check(start == 6 && end == 11, 'word range')
+start, end = mouse.word-range('hello world', 5)
+harness.check(start == 5 && end == 6, 'punctuation range')
+start, end = mouse.line-range('one\r\ntwo\nthree', 6)
+harness.check(start == 5 && end == 8, 'line range excludes CRLF')
+harness.finish('mouse')

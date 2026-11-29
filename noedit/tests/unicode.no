@@ -1,0 +1,19 @@
+# /noedit/src/text/unicode
+
+FAILURES = 0
+check = (yes bool, message str) {
+    ! yes -> {
+        print('FAIL:' - message)
+
+        #{overflow=wrap}
+        FAILURES = FAILURES + 1
+    }
+}
+
+cp, ok = unicode.codepoint-at('A世界', 1)
+check(ok && cp == 19990, 'codepoint lookup')
+check(unicode.text-width('A世界', 4) == 5, 'display width')
+check(unicode.text-width('a\tb', 4) == 5, 'tab width')
+check(unicode.sanitize('a\nb') == 'a\\nb', 'control sanitization')
+FAILURES == 0 -> print('unicode tests passed')
+FAILURES > 0 -> os.exit(1)

@@ -1,0 +1,49 @@
+# /noedit/src/model/buffer _
+# /noedit/testutil/harness
+
+merged buffer
+merged.load-text('')
+merged.insert('a', 1)
+merged.insert('b', 1)
+harness.check(merged.undo-start.len() == 1, 'typing history merge')
+merged.undo()
+harness.check(merged.materialize() == '', 'merged undo')
+merged.redo()
+harness.check(merged.materialize() == 'ab', 'merged redo')
+merged.undo()
+merged.insert('x', 1)
+harness.check(merged.redo-start.len() == 0, 'new edit clears redo')
+
+backspace buffer
+backspace.load-text('abc')
+backspace.move-end()
+backspace.backspace()
+backspace.backspace()
+harness.check(backspace.undo-start.len() == 1, 'backspace history merge')
+backspace.undo()
+harness.check(backspace.materialize() == 'abc', 'backspace undo')
+
+forward buffer
+forward.load-text('abc')
+forward.delete()
+forward.delete()
+harness.check(forward.undo-start.len() == 1, 'delete history merge')
+forward.undo()
+harness.check(forward.materialize() == 'abc', 'delete undo')
+
+selection buffer
+selection.load-text('世界')
+selection.move-right()
+selection.select-right()
+selection.insert('!', 1)
+harness.check(selection.materialize() == '世!', 'selection replacement')
+selection.undo()
+harness.check(selection.materialize() == '世界', 'selection replacement undo')
+
+limited buffer
+limited.load-text('')
+i <- [0..1005): {
+    limited.insert('x', 5)
+}
+harness.check(limited.undo-start.len() <= 1000, 'history entry limit')
+harness.finish('history')

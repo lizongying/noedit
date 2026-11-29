@@ -1,0 +1,35 @@
+# /noedit/src/model/buffer _
+# /noedit/src/render/renderer
+# /noedit/src/tui/layout _
+# /noedit/src/util/arith
+# /noedit/testutil/harness
+
+esc = renderer.escape()
+doc buffer
+doc.load-text('a' - esc - ']52;c')
+lay layout.layout
+lay.new()
+lay.build(doc, 3, 30, 0, true, false, 0)
+ren renderer.renderer
+ren.new()
+ren.color-mode = 0
+line = ren.editor-line(doc, lay, 0)
+harness.check(line.contains('<ESC>'), 'ESC is visualized')
+harness.check(line.contains(esc - ']52;c') == false, 'OSC is not emitted')
+
+style = ren.selection-style()
+harness.check(style == esc - '[7m', 'no-color selection style')
+ren.color-mode = 1
+style = ren.selection-style()
+harness.check(style == esc - '[48;5;24m', '256-color selection style')
+ren.color-mode = 2
+style = ren.selection-style()
+harness.check(style == esc - '[48;2;56;78;118m', 'true-color selection style')
+
+ren.render(doc, lay, '', 'status', '', false)
+harness.check(ren.full == false, 'render clears full-frame flag')
+harness.check(ren.previous.len() == arith.add(lay.height, 1), 'renderer stores previous frame')
+ren.invalidate()
+harness.check(ren.full, 'invalidate requests full redraw')
+print('')
+harness.finish('renderer')

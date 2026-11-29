@@ -1,0 +1,173 @@
+# noedit
+
+[![CI](https://github.com/lizongying/noedit/actions/workflows/ci.yml/badge.svg)](https://github.com/lizongying/noedit/actions/workflows/ci.yml)
+
+noedit 是一个基于 Nolang 的现代终端 TUI 编辑器。它对标 micro，采用非模态交互，键盘为主、鼠标为辅，可在本地终端和 SSH 会话中直接运行。
+
+首版支持 macOS/Linux 的 UTF-8 终端，不提供 GUI、内嵌 SSH/SFTP 或内嵌终端。
+
+## 功能
+
+- 多文件、多标签、新建、打开、保存、另存为和关闭。
+- Unicode 码点移动、选区、内部复制/剪切/粘贴、撤销/重做。
+- 字面量查找、大小写选项、全部替换、下一个/上一个匹配。
+- 行号、软换行、水平区域裁剪、状态栏、帮助浮层和内联提示。
+- 鼠标点击、拖动选择、双击选词、三击选行、滚轮和标签切换。
+- alternate screen、bracketed paste、SGR 鼠标、resize、焦点事件和可选同步输出。
+- 真彩色、256 色和无彩色降级。
+- 同目录临时文件、短写/EINTR 处理、权限保留、`fsync`、原子 `rename` 和目录同步。
+
+## 构建
+
+需要正式 Nolang `v0.4.40` 和 C 编译器（默认 `clang`）。
+
+```sh
+make build
+# 等价于：
+sh scripts/dev.sh --help
+```
+
+正式二进制输出到 `tmp/noedit`。平台差异集中在 `noedit/src/platform/terminal_posix.c`，业务层保持 Nolang 实现。
+
+## 持续集成与发布
+
+- 推送 `main`、提交 Pull Request 或手动运行时，CI 在 Ubuntu 和 macOS 上执行格式检查、严格 vet、完整测试和基准。
+- 推送 `v*` tag 时，Release 工作流先执行跨平台测试，再构建 Linux/macOS 的 amd64/arm64 二进制，并发布 GitHub Release 与 `checksums-sha256.txt`。
+- 发布构建使用 Linux + Zig 交叉编译和 macOS + clang；tag 版本号会自动注入二进制。
+
+本地复现发布构建：
+
+```sh
+NO=/path/to/no scripts/ci-build-targets.sh dist v0.1.0 \
+  linux/amd64 linux/arm64 darwin/amd64 darwin/arm64
+```
+
+## 运行
+
+```sh
+tmp/noedit
+tmp/noedit file.txt another.txt
+tmp/noedit --mouse=auto
+tmp/noedit --mouse=on
+tmp/noedit --mouse=off
+tmp/noedit --help
+tmp/noedit --version
+```
+
+开发模式：
+
+```sh
+sh scripts/dev.sh file.txt
+# 或
+no run noedit
+```
+
+非 TTY 环境不会输出交互转义序列，并会以退出码 2 提示需要 TTY。`TERM=dumb` 同样会安全拒绝交互编辑。
+
+### SSH
+
+```sh
+ssh -t user@host 'cd /remote/dir && /path/to/noedit file.txt'
+```
+
+noedit 自身不实现 SSH 或 SFTP。
+
+## 默认快捷键
+
+| 快捷键 | 功能 |
+| --- | --- |
+| `Ctrl-S` | 保存 |
+| `Ctrl-O` | 打开 |
+| `Ctrl-N` | 新建 |
+| `Ctrl-Q` | 关闭当前标签；最后一个标签时退出 |
+| `Ctrl-F` | 查找 |
+| `Ctrl-H` | 替换 |
+| `Ctrl-G` | 帮助 |
+| `Ctrl-E` | 命令栏 |
+| `Ctrl-Z` / `Ctrl-Y` | 撤销 / 重做 |
+| `Ctrl-C` / `Ctrl-V` / `Ctrl-X` | 内部复制 / 粘贴 / 剪切 |
+| `Ctrl-A` | 全选 |
+| `Ctrl-Tab` / `Ctrl-Shift-Tab` | 下一个 / 上一个标签 |
+| `F3` / `Shift-F3` | 下一个 / 上一个匹配 |
+| `Esc` | 关闭帮助、取消提示或清除选区 |
+
+命令栏支持 `save`、`saveas`、`open`、`new`、`reload`、`quit`、`find`、`replace`、`wrap`、`numbers`、`mouse` 和 `icase`。例如 `icase` 可切换查找/替换的大小写敏感性。
+
+## 鼠标
+
+默认使用 SGR `1006` 和 `1002` 拖动协议：
+
+```sh
+tmp/noedit --mouse=auto   # 默认；TTY 且能力允许时启用
+tmp/noedit --mouse=on
+tmp/noedit --mouse=off
+NOEDIT_MOUSE=off tmp/noedit file.txt
+```
+
+终端常用 `Shift` 进行原生选择，可能与鼠标拖动冲突；此时可使用 `--mouse=off`，所有编辑功能都有等价键盘路径。
+
+## 测试与基准
+
+```sh
+make test
+# 或
+sh scripts/test.sh
+
+make bench
+# 完整大文件矩阵：
+sh scripts/benchmark.sh --large
+
+make vet
+make fmt
+```
+
+测试包括独立构建的 Nolang 单元测试和使用 Python 标准库 `pty` 的集成测试。PTY 测试覆盖编辑保存、鼠标、括号粘贴、resize、焦点、标签、信号退出、终端恢复、非 TTY、`TERM=dumb`、鼠标关闭、控制字符可视化、保存冲突、另存为覆盖确认和超过 64 MiB 文件的加载确认。
+
+`package.noml` 通过 `compiler.link-libs` 声明平台库名；直接运行裸 `no test`、`no build` 或 `no run` 时，需要把构建出的静态库目录加入链接器搜索路径：
+
+```sh
+cd noedit
+LIBRARY_PATH=../tmp/build${LIBRARY_PATH:+:$LIBRARY_PATH} \
+  ../tmp/nolang-v0.4.40/bin/no test
+```
+
+`scripts/test.sh` 和 `scripts/cc.sh` 会自动处理该路径，日常验收优先使用 `make test`；直接构建也可使用 `no build -cc scripts/cc.sh ...`。
+
+## 安全保存语义
+
+- 只加载普通文件；目录、FIFO 和设备文件会被拒绝。
+- 无效 UTF-8 会被拒绝，不会静默替换字符。
+- 默认对超过 64 MiB 的文件显示确认提示，确认后才会加载。
+- 保存使用同目录 `mkstemp`、循环写入、权限保留、文件 `fsync`、二次外部修改检查、原子 `rename` 和父目录 `fsync`。
+- 符号链接解析到目标文件后保存，不会把链接本身替换成普通文件。
+- 硬链接和无法安全保留的扩展属性会被保守拒绝，并提示另存为。
+- rename 前失败不会改动原文件；rename 成功但目录同步失败会明确提示“内容已替换，但持久化未确认”。
+- 外部修改通过文件元数据和流式内容哈希检测，保存前会要求确认覆盖，或使用 `reload` 重新加载。
+
+## 平台与 Unicode 限制
+
+- 首版不承诺 Windows 原生控制台。
+- 光标坐标按 Unicode 码点计算；组合字符尽量合并显示，复杂 ZWJ/emoji 字素簇按最佳努力处理。
+- Tab 默认宽度为 4。
+- 不支持 kitty keyboard protocol、插件、LSP、宏、多光标、分屏或语法高亮引擎。
+- `SIGKILL` 无法捕获。如果终端状态残留，请运行：
+
+```sh
+reset
+# 或
+stty sane
+```
+
+## 项目结构
+
+```text
+noedit/
+├── main.no                  # CLI 与唯一事件循环
+├── lib.no                   # 稳定测试导出
+├── src/model/buffer.no      # 文档、选区、历史、搜索
+├── src/tui/                 # 输入、键位、鼠标、布局
+├── src/render/              # 差异渲染与颜色降级
+├── src/io/files.no          # 安全加载与保存封装
+├── src/platform/            # POSIX C 边界与 Nolang 封装
+└── tests/                   # 单元测试和 PTY 集成测试
+```

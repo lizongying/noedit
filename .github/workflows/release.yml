@@ -1,0 +1,152 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Test ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Nolang
+        uses: lizongying/nolang/.github/actions/setup-nolang@v0.4.40
+        with:
+          version: v0.4.40
+          flavor: embedded
+
+      - name: Set up Zig
+        if: runner.os == 'Linux'
+        uses: mlugg/setup-zig@v2
+        with:
+          version: 0.16.0
+
+      - name: Check formatting
+        run: no fmt -d noedit
+
+      - name: Vet
+        working-directory: noedit
+        run: no vet --strict
+
+      - name: Test
+        env:
+          CC: ${{ runner.os == 'Linux' && 'zig' || 'clang' }}
+        run: sh scripts/test.sh
+
+  build:
+    name: Build ${{ matrix.platform }}
+    needs: test
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: linux
+            targets: linux/amd64 linux/arm64
+          - os: macos-latest
+            platform: darwin
+            targets: darwin/amd64 darwin/arm64
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Nolang
+        uses: lizongying/nolang/.github/actions/setup-nolang@v0.4.40
+        with:
+          version: v0.4.40
+          flavor: embedded
+
+      - name: Set up Zig
+        if: runner.os == 'Linux'
+        uses: mlugg/setup-zig@v2
+        with:
+          version: 0.16.0
+
+      - name: Build release binaries
+        env:
+          TAG: ${{ github.ref_name }}
+          TARGETS: ${{ matrix.targets }}
+        run: |
+          set -euo pipefail
+          read -r -a targets <<< "$TARGETS"
+          scripts/ci-build-targets.sh dist "$TAG" "${targets[@]}"
+
+      - name: Upload release binaries
+        uses: actions/upload-artifact@v7
+        with:
+          name: noedit-binaries-${{ matrix.platform }}
+          path: dist/noedit-*
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: Publish release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download release binaries
+        uses: actions/download-artifact@v4
+        with:
+          pattern: noedit-binaries-*
+          path: artifacts
+          merge-multiple: true
+
+      - name: Verify artifacts and generate checksums
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          cd artifacts
+          expected=$(printf '%s\n' \
+            "noedit-linux-amd64-$TAG" \
+            "noedit-linux-arm64-$TAG" \
+            "noedit-darwin-amd64-$TAG" \
+            "noedit-darwin-arm64-$TAG" | sort)
+          actual=$(find . -maxdepth 1 -type f -printf '%f\n' | sort)
+          if [ "$actual" != "$expected" ]; then
+            echo "unexpected release artifacts" >&2
+            printf 'expected:\n%s\nactual:\n%s\n' "$expected" "$actual" >&2
+            exit 1
+          fi
+          sha256sum noedit-* > checksums-sha256.txt
+          cat checksums-sha256.txt
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          files: artifacts/*
+          fail_on_unmatched_files: true
+          generate_release_notes: true
+          draft: false
+          prerelease: false
+          body: |
+            ## noedit ${{ github.ref_name }}
+
+            基于 Nolang 的现代非模态 TUI 终端编辑器，支持 macOS/Linux、UTF-8、鼠标与现代终端协议。
+
+            ### 下载
+
+            - Linux amd64: `noedit-linux-amd64-${{ github.ref_name }}`
+            - Linux arm64: `noedit-linux-arm64-${{ github.ref_name }}`
+            - macOS amd64: `noedit-darwin-amd64-${{ github.ref_name }}`
+            - macOS arm64: `noedit-darwin-arm64-${{ github.ref_name }}`
+
+            ```sh
+            chmod +x noedit-<platform>-<arch>-${{ github.ref_name }}
+            ./noedit-<platform>-<arch>-${{ github.ref_name }} --version
+            ```
+
+            下载同目录下的 `checksums-sha256.txt` 可校验发布产物。

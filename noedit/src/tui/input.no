@@ -1,0 +1,512 @@
+; Incremental terminal input decoder.
+
+# /noedit/src/util/arith
+
+EVENT-KEY = 1
+EVENT-PASTE = 2
+EVENT-FOCUS = 3
+EVENT-RESIZE = 4
+EVENT-MOUSE = 5
+EVENT-SIGNAL = 6
+
+KEY-ESC = 1048577
+KEY-UP = 1048578
+KEY-DOWN = 1048579
+KEY-LEFT = 1048580
+KEY-RIGHT = 1048581
+KEY-HOME = 1048582
+KEY-END = 1048583
+KEY-PAGE-UP = 1048584
+KEY-PAGE-DOWN = 1048585
+KEY-DELETE = 1048586
+KEY-INSERT = 1048587
+KEY-F1 = 1048588
+KEY-F2 = 1048589
+KEY-F3 = 1048590
+KEY-F4 = 1048591
+KEY-F5 = 1048592
+KEY-F6 = 1048593
+KEY-F7 = 1048594
+KEY-F8 = 1048595
+KEY-F9 = 1048596
+KEY-F10 = 1048597
+KEY-F11 = 1048598
+KEY-F12 = 1048599
+KEY-CTRL-TAB = 1048600
+KEY-CTRL-SHIFT-TAB = 1048601
+
+MOD-SHIFT = 1
+MOD-ALT = 2
+MOD-CTRL = 4
+
+escape = () (text str) {
+    c char = 27
+    text = c.to-str()
+}
+
+input-parser {
+    pending str
+    paste-mode bool
+    kinds []i64
+    keys []i64
+    mods []i64
+    texts []str
+    xs []i64
+    ys []i64
+    buttons []i64
+}
+
+input-parser.new = () {
+    .pending = ''
+    .paste-mode = false
+    .kinds.clear()
+    .keys.clear()
+    .mods.clear()
+    .texts.clear()
+    .xs.clear()
+    .ys.clear()
+    .buttons.clear()
+}
+
+input-parser.clear-events = () {
+    .kinds.clear()
+    .keys.clear()
+    .mods.clear()
+    .texts.clear()
+    .xs.clear()
+    .ys.clear()
+    .buttons.clear()
+}
+
+input-parser.push-key = (key i64, mods i64) {
+    .kinds.push(EVENT-KEY)
+    .keys.push(key)
+    .mods.push(mods)
+    .texts.push('')
+    .xs.push(0)
+    .ys.push(0)
+    .buttons.push(0)
+}
+
+input-parser.push-paste = (text str) {
+    .kinds.push(EVENT-PASTE)
+    .keys.push(0)
+    .mods.push(0)
+    .texts.push(text)
+    .xs.push(0)
+    .ys.push(0)
+    .buttons.push(0)
+}
+
+input-parser.push-focus = (focused i64) {
+    .kinds.push(EVENT-FOCUS)
+    .keys.push(focused)
+    .mods.push(0)
+    .texts.push('')
+    .xs.push(0)
+    .ys.push(0)
+    .buttons.push(0)
+}
+
+input-parser.push-resize = () {
+    .kinds.push(EVENT-RESIZE)
+    .keys.push(0)
+    .mods.push(0)
+    .texts.push('')
+    .xs.push(0)
+    .ys.push(0)
+    .buttons.push(0)
+}
+
+input-parser.push-signal = (signo i64) {
+    .kinds.push(EVENT-SIGNAL)
+    .keys.push(signo)
+    .mods.push(0)
+    .texts.push('')
+    .xs.push(0)
+    .ys.push(0)
+    .buttons.push(0)
+}
+
+input-parser.push-mouse = (button i64, x i64, y i64, mods i64) {
+    .kinds.push(EVENT-MOUSE)
+    .keys.push(0)
+    .mods.push(mods)
+    .texts.push('')
+    .xs.push(x)
+    .ys.push(y)
+    .buttons.push(button)
+}
+
+input-parser.consume = (count i64) {
+    .pending = .pending.slice(count, .pending.len())
+}
+
+input-parser.event-count = () (count i64) {
+    count = .kinds.len()
+}
+
+input-parser.event-kind-at = (index i64) (kind i64, found bool) {
+    kind = 0
+    found = false
+    index < 0 -> return
+    index >= .kinds.len() -> return
+    .kinds[index]: {
+        ok -> kind = it
+
+        -> return
+    }
+    found = true
+}
+
+input-parser.event-key-at = (index i64) (key i64, found bool) {
+    key = 0
+    found = false
+    index < 0 -> return
+    index >= .keys.len() -> return
+    .keys[index]: {
+        ok -> key = it
+
+        -> return
+    }
+    found = true
+}
+
+input-parser.event-mod-at = (index i64) (mods i64, found bool) {
+    mods = 0
+    found = false
+    index < 0 -> return
+    index >= .mods.len() -> return
+    .mods[index]: {
+        ok -> mods = it
+
+        -> return
+    }
+    found = true
+}
+
+input-parser.event-text-at = (index i64) (text str, found bool) {
+    text = ''
+    found = false
+    index < 0 -> return
+    index >= .texts.len() -> return
+    .texts[index]: {
+        ok -> text = it
+
+        -> return
+    }
+    found = true
+}
+
+input-parser.event-x-at = (index i64) (x i64, found bool) {
+    x = 0
+    found = false
+    index < 0 -> return
+    index >= .xs.len() -> return
+    .xs[index]: {
+        ok -> x = it
+
+        -> return
+    }
+    found = true
+}
+
+input-parser.event-y-at = (index i64) (y i64, found bool) {
+    y = 0
+    found = false
+    index < 0 -> return
+    index >= .ys.len() -> return
+    .ys[index]: {
+        ok -> y = it
+
+        -> return
+    }
+    found = true
+}
+
+input-parser.event-button-at = (index i64) (button i64, found bool) {
+    button = 0
+    found = false
+    index < 0 -> return
+    index >= .buttons.len() -> return
+    .buttons[index]: {
+        ok -> button = it
+
+        -> return
+    }
+    found = true
+}
+
+input-parser.csi-final = () (position i64) {
+    position = -1
+    i <- [2..self.pending.len()): {
+        cp, ok = unicode-cp(.pending, i)
+        ! ok -> continue
+        cp >= 64 && cp <= 126 -> {
+            position = i
+            return
+        }
+    }
+}
+
+unicode-cp = (text str, index i64) (cp i64, ok bool) {
+    cp = 0
+    ok = false
+    raw = text[index]
+    raw: {
+        ok -> {
+            cp = it
+            ok = true
+        }
+
+        -> _
+    }
+}
+
+input-parser.partial-paste-start = () (partial bool) {
+    partial = false
+    marker = escape() - '[200~'
+    .pending.len() < marker.len() -> {
+        marker.starts-with(.pending) -> partial = true
+    }
+}
+
+input-parser.parse-number = (text str) (value i64) {
+    value = 0
+    value = text.to-i64(): {
+        ok -> it
+
+        -> 0
+    }
+}
+
+input-parser.parse-mouse = (sequence str) {
+    body = sequence.slice(2, arith.sub(sequence.len(), 1))
+    parts = body.split(';')
+    parts.len() < 3 -> return
+    b = 0
+    x = 0
+    y = 0
+    raw = parts[0]
+    raw: {
+        ok -> b = .parse-number(it)
+
+        -> _
+    }
+    raw = parts[1]
+    raw: {
+        ok -> x = .parse-number(it)
+
+        -> _
+    }
+    raw = parts[2]
+    raw: {
+        ok -> y = .parse-number(it)
+
+        -> _
+    }
+    sequence.ends-with('m') -> b = b | 128
+    x > 0 -> x = arith.sub(x, 1)
+    y > 0 -> y = arith.sub(y, 1)
+    mods = 0
+    b & 4 != 0 -> mods = arith.add(mods, MOD-SHIFT)
+    b & 8 != 0 -> mods = arith.add(mods, MOD-ALT)
+    b & 16 != 0 -> mods = arith.add(mods, MOD-CTRL)
+    .push-mouse(b, x, y, mods)
+}
+
+input-parser.handle-csi = (final i64) {
+    sequence = .pending.slice(0, arith.add(final, 1))
+    sequence.starts-with(escape() - '[<') -> {
+        .parse-mouse(sequence)
+        .consume(arith.add(final, 1))
+        return
+    }
+    {
+        sequence == escape() - '[A' -> .push-key(KEY-UP, 0)
+
+        sequence == escape() - '[B' -> .push-key(KEY-DOWN, 0)
+
+        sequence == escape() - '[C' -> .push-key(KEY-RIGHT, 0)
+
+        sequence == escape() - '[D' -> .push-key(KEY-LEFT, 0)
+
+        sequence == escape() - '[H' -> .push-key(KEY-HOME, 0)
+
+        sequence == escape() - '[F' -> .push-key(KEY-END, 0)
+
+        sequence == escape() - '[1~' -> .push-key(KEY-HOME, 0)
+
+        sequence == escape() - '[4~' -> .push-key(KEY-END, 0)
+
+        sequence == escape() - '[7~' -> .push-key(KEY-HOME, 0)
+
+        sequence == escape() - '[8~' -> .push-key(KEY-END, 0)
+
+        sequence == escape() - '[5~' -> .push-key(KEY-PAGE-UP, 0)
+
+        sequence == escape() - '[6~' -> .push-key(KEY-PAGE-DOWN, 0)
+
+        sequence == escape() - '[3~' -> .push-key(KEY-DELETE, 0)
+
+        sequence == escape() - '[2~' -> .push-key(KEY-INSERT, 0)
+
+        sequence == escape() - '[Z' -> .push-key(9, MOD-SHIFT)
+
+        sequence == escape() - '[I' -> .push-focus(1)
+
+        sequence == escape() - '[O' -> .push-focus(0)
+
+        sequence == escape() - 'OP' -> .push-key(KEY-F1, 0)
+
+        sequence == escape() - 'OQ' -> .push-key(KEY-F2, 0)
+
+        sequence == escape() - 'OR' -> .push-key(KEY-F3, 0)
+
+        sequence == escape() - 'OS' -> .push-key(KEY-F4, 0)
+
+        sequence == escape() - '[15~' -> .push-key(KEY-F5, 0)
+
+        sequence == escape() - '[17~' -> .push-key(KEY-F6, 0)
+
+        sequence == escape() - '[18~' -> .push-key(KEY-F7, 0)
+
+        sequence == escape() - '[19~' -> .push-key(KEY-F8, 0)
+
+        sequence == escape() - '[20~' -> .push-key(KEY-F9, 0)
+
+        sequence == escape() - '[21~' -> .push-key(KEY-F10, 0)
+
+        sequence == escape() - '[23~' -> .push-key(KEY-F11, 0)
+
+        sequence == escape() - '[24~' -> .push-key(KEY-F12, 0)
+
+        sequence == escape() - '[1;5I' -> .push-key(KEY-CTRL-TAB, 0)
+
+        sequence == escape() - '[1;6I' -> .push-key(KEY-CTRL-SHIFT-TAB, 0)
+
+        sequence == escape() - '[1;2A' -> .push-key(KEY-UP, MOD-SHIFT)
+
+        sequence == escape() - '[1;2B' -> .push-key(KEY-DOWN, MOD-SHIFT)
+
+        sequence == escape() - '[1;2C' -> .push-key(KEY-RIGHT, MOD-SHIFT)
+
+        sequence == escape() - '[1;2D' -> .push-key(KEY-LEFT, MOD-SHIFT)
+
+        sequence == escape() - '[1;2H' -> .push-key(KEY-HOME, MOD-SHIFT)
+
+        sequence == escape() - '[1;2F' -> .push-key(KEY-END, MOD-SHIFT)
+
+        -> _
+    }
+    .consume(arith.add(final, 1))
+}
+
+input-parser.feed = (chunk str) {
+    .pending = .pending - chunk
+    .parse()
+}
+
+input-parser.flush-escape = () {
+    .pending == escape() -> {
+        .push-key(KEY-ESC, 0)
+        .pending = ''
+    }
+}
+
+input-parser.parse = () {
+    (.pending.len() > 0 && .kinds.len() < 4096) {
+        .paste-mode -> {
+            marker = escape() - '[201~'
+            found = .pending.index(marker)
+            found >= 0 -> {
+                .push-paste(.pending.slice(0, found))
+                .consume(arith.add(found, marker.len()))
+                .paste-mode = false
+                continue
+            }
+            .pending.len-bytes() > 8388608 -> {
+                .pending = ''
+                .paste-mode = false
+            }
+            break
+        }
+        .pending == escape() -> break
+        .pending.starts-with(escape() - '[200~') -> {
+            .consume(6)
+            .paste-mode = true
+            continue
+        }
+        .partial-paste-start() -> break
+        .pending.starts-with(escape() - '[') -> {
+            final = .csi-final()
+            final >= 0 -> {
+                .handle-csi(final)
+                continue
+            }
+            .pending.len() > 256 -> .pending = ''
+            break
+        }
+        .pending.starts-with(escape() - 'O') -> {
+            .pending.len() < 3 -> break
+            cp, ok = unicode-cp(.pending, 2)
+            ok -> {
+                {
+                    cp == 65 -> .push-key(KEY-UP, 0)
+
+                    cp == 66 -> .push-key(KEY-DOWN, 0)
+
+                    cp == 67 -> .push-key(KEY-RIGHT, 0)
+
+                    cp == 68 -> .push-key(KEY-LEFT, 0)
+
+                    cp == 72 -> .push-key(KEY-HOME, 0)
+
+                    cp == 70 -> .push-key(KEY-END, 0)
+
+                    cp == 80 -> .push-key(KEY-F1, 0)
+
+                    cp == 81 -> .push-key(KEY-F2, 0)
+
+                    cp == 82 -> .push-key(KEY-F3, 0)
+
+                    cp == 83 -> .push-key(KEY-F4, 0)
+
+                    -> .push-key(cp, 0)
+                }
+                .consume(3)
+                continue
+            }
+            break
+        }
+        .pending.starts-with(escape()) -> {
+            .pending.len() < 2 -> break
+            cp, ok = unicode-cp(.pending, 1)
+            ok -> {
+                .push-key(cp, MOD-ALT)
+                .consume(2)
+                continue
+            }
+            break
+        }
+        cp, ok = unicode-cp(.pending, 0)
+        ! ok -> {
+            .pending = ''
+            break
+        }
+        {
+            cp == 13 || cp == 10 -> .push-key(13, 0)
+
+            cp >= 1 && cp <= 26 -> .push-key(arith.add(cp, 96), MOD-CTRL)
+
+            cp == 9 -> .push-key(9, 0)
+
+            cp == 8 -> .push-key(104, MOD-CTRL)
+
+            cp == 127 -> .push-key(127, 0)
+
+            -> .push-key(cp, 0)
+        }
+        .consume(1)
+    }
+}

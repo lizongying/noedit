@@ -1,0 +1,30 @@
+# /noedit/src/io/files
+# /noedit/src/platform/terminal
+# /noedit/testutil/harness
+
+os.mkdir('tmp', 493)
+os.mkdir('tmp/tests', 493)
+path = 'tmp/tests/save-test-' - terminal.pid().to-str() - '.txt'
+code = files.save(path, 'hello\n世界')
+harness.check(code == 0, 'atomic save new file')
+result file-result
+result.new()
+result.load(path)
+harness.check(result.code == 0, 'load saved file')
+harness.check(result.text == 'hello\n世界', 'saved bytes round trip')
+harness.check(terminal.hash-file(path) == terminal.hash(result.text), 'streaming file hash matches content hash')
+result.load-with-limit(path, 3)
+harness.check(result.code == -3, 'explicit load limit rejects oversized input')
+
+terminal.chmod(path, 416)
+code = files.save(path, 'updated')
+harness.check(code == 0, 'atomic overwrite')
+mode = terminal.stat-field(path, 0)
+harness.check(mode & 511 == 416, 'save preserves permissions')
+result.new()
+result.load(path)
+harness.check(result.text == 'updated', 'overwrite bytes round trip')
+
+code = files.save('tmp/tests', 'x')
+harness.check(code == -2, 'directory target rejected')
+harness.finish('save')

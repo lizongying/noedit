@@ -1,0 +1,63 @@
+# /noedit/src/tui/input
+
+FAILURES = 0
+check = (yes bool, message str) {
+    ! yes -> {
+        print('FAIL:' - message)
+
+        #{overflow=wrap}
+        FAILURES = FAILURES + 1
+    }
+}
+
+parser input.input-parser
+parser.new()
+esc = input.escape()
+parser.feed('a' - esc - '[A' - esc - '[<0;4;5M')
+check(parser.event-count() == 3, 'event count')
+kind, ok = parser.event-kind-at(0)
+check(ok && kind == input.EVENT-KEY, 'key event')
+key, ok = parser.event-key-at(0)
+check(ok && key == 97, 'plain key')
+key, ok = parser.event-key-at(1)
+check(ok && key == input.KEY-UP, 'arrow key')
+kind, ok = parser.event-kind-at(2)
+check(ok && kind == input.EVENT-MOUSE, 'mouse event')
+x, ok = parser.event-x-at(2)
+y, ok = parser.event-y-at(2)
+check(x == 3 && y == 4, 'mouse coordinates')
+
+parser.clear-events()
+parser.feed(esc - '[200~hello')
+check(parser.event-count() == 0, 'partial paste waits')
+parser.feed(' world' - esc - '[201~')
+check(parser.event-count() == 1, 'paste event')
+text, ok = parser.event-text-at(0)
+check(text == 'hello world', 'paste text')
+
+parser.clear-events()
+parser.feed(esc)
+parser.flush-escape()
+key, ok = parser.event-key-at(0)
+check(ok && key == input.KEY-ESC, 'escape timeout')
+
+parser.clear-events()
+parser.feed('\r\n')
+check(parser.event-count() == 2, 'enter event count')
+key, ok = parser.event-key-at(0)
+check(ok && key == 13, 'carriage return is enter')
+key, ok = parser.event-key-at(1)
+check(ok && key == 13, 'line feed is enter')
+
+parser.clear-events()
+backspace char = 8
+delete-char char = 127
+parser.feed([backspace.to-str(), delete-char.to-str()].join(''))
+key, ok = parser.event-key-at(0)
+mods, ok = parser.event-mod-at(0)
+check(ok && key == 104 && mods == input.MOD-CTRL, 'ctrl-h is replace')
+key, ok = parser.event-key-at(1)
+mods, ok = parser.event-mod-at(1)
+check(ok && key == 127 && mods == 0, 'delete character is backspace')
+FAILURES == 0 -> print('input tests passed')
+FAILURES > 0 -> os.exit(1)

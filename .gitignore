@@ -1,0 +1,39 @@
+# Build output
+/dist/
+/bin/
+*.ll
+*.wasm
+/tmp/
+*.o
+*.a
+
+# Python
+__pycache__/
+*.py[cod]
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*~
+*.sw[ponm]
+
+# Tool-specific views of .agents (regenerate with scripts/sync-agents.sh)
+.cursor/
+.workbuddy/
+.workbuddy-ai/
+.catpaw/
+.trae/
+.trae-cn/
+.qoder/
+.mimocode/
+.deveco/
+.cline/
+.codex/
+
+# Local agent notes
+.agents/plans/
+.agents/specs/
+
+tmp

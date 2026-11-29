@@ -1,0 +1,182 @@
+# /noedit/src/model/buffer _
+
+FAILURES = 0
+check = (yes bool, message str) {
+    ! yes -> {
+        print('FAIL:' - message)
+
+        #{overflow=wrap}
+        FAILURES = FAILURES + 1
+    }
+}
+
+doc buffer
+doc.load-text('hello\n世界')
+check(doc.line-count() == 2, 'line count')
+doc.move-down()
+doc.move-end()
+doc.insert('!', 1)
+check(doc.materialize() == 'hello\n世界!', 'insert unicode')
+doc.select-all()
+check(doc.selected-text() == 'hello\n世界!', 'select all')
+doc.undo()
+check(doc.materialize() == 'hello\n世界', 'undo')
+doc.redo()
+check(doc.materialize() == 'hello\n世界!', 'redo')
+pos = doc.find('世界', 0, true)
+check(pos == 6, 'find unicode')
+
+merged buffer
+merged.load-text('')
+merged.insert('a', 1)
+merged.insert('b', 1)
+check(merged.undo-start.len() == 1, 'typing history merge')
+merged.undo()
+check(merged.materialize() == '', 'merged undo')
+merged.redo()
+check(merged.materialize() == 'ab', 'merged redo')
+
+crlf buffer
+crlf.load-text('a\r\nb\r\n')
+check(crlf.line-text(0) == 'a', 'crlf display line')
+check(crlf.materialize() == 'a\r\nb\r\n', 'crlf bytes preserved')
+
+replaced buffer
+replaced.load-text('one two one')
+check(replaced.replace-all('one', '1', true) == 2, 'replace count')
+check(replaced.materialize() == '1 two 1', 'replace all')
+replaced.undo()
+check(replaced.materialize() == 'one two one', 'replace all undo')
+
+crlf-edit buffer
+crlf-edit.load-text('a\r\nb\r\n')
+check(crlf-edit.line-eol(0) == '\r\n', 'crlf eol metadata')
+check(crlf-edit.offset-from-line-col(1, 0) == 3, 'crlf second line offset')
+crlf-edit.replace-range(4, 4, 'X', 1)
+check(crlf-edit.materialize() == 'a\r\nbX\r\n', 'crlf unicode-safe edit')
+crlf-edit.undo()
+check(crlf-edit.materialize() == 'a\r\nb\r\n', 'crlf edit undo')
+
+cross buffer
+cross.load-text('a\r\nb\r\n')
+cross.replace-range(0, 4, '', 4)
+check(cross.materialize() == '\r\n', 'cross-line delete to line start')
+check(cross.line-count() == 2, 'cross-line delete line count')
+cross.undo()
+check(cross.materialize() == 'a\r\nb\r\n', 'cross-line delete undo')
+
+joined buffer
+joined.load-text('one\r\ntwo\nthree')
+joined.replace-range(3, 8, 'X', 4)
+check(joined.materialize() == 'oneX\nthree', 'cross-line join keeps target eol')
+joined.undo()
+check(joined.materialize() == 'one\r\ntwo\nthree', 'cross-line join undo')
+
+eof buffer
+eof.load-text('a\n')
+eof.replace-range(2, 2, 'b', 1)
+check(eof.materialize() == 'a\nb', 'eof insert')
+check(eof.line-count() == 2, 'eof insert line count')
+
+keys buffer
+keys.load-text('a\r\nb')
+keys.move-right()
+keys.move-right()
+check(keys.cursor == 3, 'right skips crlf')
+keys.move-left()
+check(keys.cursor == 1, 'left skips crlf')
+keys.select-right()
+check(keys.selected-text() == '\r\n', 'select crlf as one break')
+
+backspace-line buffer
+backspace-line.load-text('a\r\nb')
+backspace-line.cursor = 3
+backspace-line.anchor = 3
+backspace-line.backspace()
+check(backspace-line.materialize() == 'ab', 'backspace joins crlf lines')
+backspace-line.undo()
+check(backspace-line.materialize() == 'a\r\nb', 'backspace join undo')
+
+delete-line buffer
+delete-line.load-text('a\r\nb')
+delete-line.cursor = 1
+delete-line.anchor = 1
+delete-line.delete()
+check(delete-line.materialize() == 'ab', 'delete joins crlf lines')
+
+random-model {
+    text str
+    seed i64
+    tokens []str
+}
+
+random-model.next = (limit i64) (value i64) {
+    product = arith.mul(.seed, 48271)
+    reduced = product % 2147483647
+    .seed = reduced: {
+        ok -> it
+
+        -> 1
+    }
+    raw = .seed % limit
+    value = raw: {
+        ok -> it
+
+        -> 0
+    }
+}
+
+random-model.step = (doc buffer) {
+    action = .next(4)
+    position = .next(arith.add(.text.len(), 1))
+    action == 0 -> {
+        token = .tokens[.next(.tokens.len())]: {
+            ok -> it
+
+            -> ''
+        }
+        doc.replace-range(position, position, token, 4)
+        .text = .text.slice(0, position) - token - .text.slice(position, .text.len())
+    }
+    action == 1 && .text.len() > 0 -> {
+        until = arith.add(position, 1)
+        until > .text.len() -> until = .text.len()
+        doc.replace-range(position, until, '', 4)
+        .text = [.text.slice(0, position), .text.slice(until, .text.len())].join('')
+    }
+    action == 2 && .text.len() > 0 -> {
+        until = arith.add(position, 2)
+        until > .text.len() -> until = .text.len()
+        doc.replace-range(position, until, 'Q', 4)
+        .text = .text.slice(0, position) - 'Q' - .text.slice(until, .text.len())
+    }
+}
+
+random-doc buffer
+model random-model
+model.seed = 1
+model.tokens = [
+    '!',
+    '\n',
+    '界',
+    '\r\n',
+]
+model.text = 'ab\r\n中\nxyz'
+random-doc.load-text(model.text)
+i <- [0..160): {
+    model.step(random-doc)
+    actual = random-doc.materialize()
+    expected = model.text
+    expected-length = expected.len()
+    check(actual == expected, 'random edit reference')
+    check(random-doc.char-count == expected-length, 'random edit char count')
+}
+line <- [0..random-doc.line-count()): {
+    text = random-doc.line-text(line)
+    start = random-doc.offset-from-line-col(line, 0)
+    ending = random-doc.offset-from-line-col(line, text.len())
+    check(arith.sub(ending, start) == text.len(), 'random line offsets')
+}
+
+FAILURES == 0 -> print('buffer tests passed')
+FAILURES > 0 -> os.exit(1)

@@ -1,0 +1,51 @@
+# /noedit/src/model/buffer _
+# /noedit/src/tui/layout _
+# /noedit/testutil/harness
+
+doc buffer
+doc.load-text('a\nb')
+lay layout.layout
+lay.new()
+lay.build(doc, 2, 20, 0, true, true, 0)
+harness.check(lay.row-count() == 2, 'logical line rows')
+harness.check(lay.width == 20 && lay.height == 2, 'layout dimensions')
+harness.check(lay.gutter == 2, 'line number gutter')
+
+wrapped buffer
+wrapped.load-text('你好\tworld')
+wrap layout.layout
+wrap.new()
+wrap.build(wrapped, 6, 8, 0, true, false, 0)
+harness.check(wrap.row-count() > 1, 'long unicode line wraps')
+harness.check(wrap.gutter == 0, 'line numbers disabled')
+
+wrapped.cursor = wrapped.char-count
+x, y, found = wrap.cursor-position(wrapped)
+harness.check(found && y >= 0 && y < wrap.row-count(), 'cursor position in visual rows')
+
+offset = wrap.offset-at(wrapped, wrap.gutter, 0)
+harness.check(offset == 0, 'mouse hit test row start')
+offset = wrap.offset-at(wrapped, 1000, 1000)
+harness.check(offset == 0, 'mouse hit test outside layout')
+
+visible layout
+visible.new()
+many buffer
+many.load-text('a\nb\nc\nd\ne\nf\ng\nh')
+visible.build(many, 3, 20, 2, true, true, 0)
+harness.check(visible.row-count() == 3, 'layout only keeps visible rows')
+
+long-line buffer
+long-line.load-text('界'.repeat(2048))
+long-layout layout.layout
+long-layout.new()
+long-layout.build(long-line, 3, 8, 0, true, false, 0)
+harness.check(long-layout.row-count() == 3, 'long Unicode line keeps visible rows')
+first-row = ''
+long-layout.row-texts[0]: {
+    ok -> first-row = it
+
+    -> _
+}
+harness.check(first-row == '界界界界', 'long Unicode line slices on codepoint boundaries')
+harness.finish('layout')
