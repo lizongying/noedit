@@ -243,6 +243,11 @@ class WindowsSession(TerminalSession):
                 ),
                 "CreateProcessW",
             )
+            FreeConsole()
+            ctypes.set_last_error(0)
+            attached = AttachConsole(self.process.dwProcessId)
+            print(f"ConPTY attach: pid={self.process.dwProcessId} attached={attached} err={ctypes.get_last_error()}", flush=True)
+            FreeConsole()
             self.output_read = child_output
             child_output = HANDLE()
             DeleteProcThreadAttributeList(attributes)
