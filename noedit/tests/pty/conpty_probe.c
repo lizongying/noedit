@@ -41,8 +41,15 @@ int main(void) {
         return 1;
     }
 
-    /* Write a marker from the child itself so we can tell whether it ran. */
-    wchar_t command[] = L"cmd.exe /d /c echo NATIVE_PROBE_OK > %TEMP%\\conpty_probe_marker.txt";
+    const char *exe = getenv("PROBE_BINARY");
+    wchar_t wide_exe[MAX_PATH] = {0};
+    wchar_t command[4096] = {0};
+    if (exe != NULL) {
+        MultiByteToWideChar(CP_UTF8, 0, exe, -1, wide_exe, MAX_PATH);
+        swprintf(command, 4096, L"%s --version", wide_exe);
+    } else {
+        wcscpy(command, L"cmd.exe /d /c echo NATIVE_PROBE_OK");
+    }
     PROCESS_INFORMATION process = {0};
     BOOL created = CreateProcessW(NULL, command, NULL, NULL, FALSE,
         EXTENDED_STARTUPINFO_PRESENT, NULL, NULL, &startup.StartupInfo, &process);
