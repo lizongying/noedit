@@ -37,13 +37,12 @@ def wait_saved(editor, timeout=4):
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         visible = compact_output(editor.output)
-        if b"saved" in visible or b"contentreplaced" in visible:
+        # A narrow status bar wraps the confirmation across redraws, so match
+        # the stable prefix instead of the full phrase.
+        if b"saved" in visible or b"contentrep" in visible:
             return
         editor.read_for(0.05)
-    raise AssertionError(
-        f"save confirmation missing: compact={compact_output(editor.output)[-500:]!r} "
-        f"raw={bytes(editor.output[-500:])!r}"
-    )
+    raise AssertionError("save confirmation missing")
 
 
 def test_cli():
