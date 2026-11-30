@@ -105,8 +105,7 @@ def test_tabs():
     second = TMP / "second.txt"
     first.write_text("one", encoding="utf-8")
     second.write_text("two", encoding="utf-8")
-    keylog = TMP / "tabs-keylog.txt"
-    editor = PtyEditor(first, second, env={"NOEDIT_KEYLOG": str(keylog)})
+    editor = PtyEditor(first, second)
     try:
         assert editor.wait_for("second.txt")
         if os.name == "nt":
@@ -116,10 +115,7 @@ def test_tabs():
         else:
             editor.send(b"\x1b[1;5I")
         active_first = b"[" + str(first).encode() + b"]"
-        assert editor.wait_for(active_first), (
-            f"tab switch failed: {compact_output(editor.output)!r}; "
-            f"keylog={keylog.read_text() if keylog.exists() else ''}"
-        )
+        assert editor.wait_for(active_first), f"tab switch failed: {compact_output(editor.output)!r}"
         editor.send("!")
         editor.send(b"\x13")
         wait_saved(editor)

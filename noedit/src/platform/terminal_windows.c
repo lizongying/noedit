@@ -164,21 +164,7 @@ static const char *function_key(int key) {
     }
 }
 
-static void log_key_event(const KEY_EVENT_RECORD *event) {
-    const char *path = getenv("NOEDIT_KEYLOG");
-    if (path == NULL) return;
-    FILE *file = fopen(path, "a");
-    if (file == NULL) return;
-    fprintf(file, "down=%d vk=%u unicode=%u ctrl=%08x shift=%08x alt=%08x\n",
-            event->bKeyDown ? 1 : 0, (unsigned)event->wVirtualKeyCode,
-            (unsigned)event->uChar.UnicodeChar, (unsigned)event->dwControlKeyState,
-            (unsigned)(event->dwControlKeyState & SHIFT_PRESSED),
-            (unsigned)(event->dwControlKeyState & (LEFT_ALT_PRESSED | RIGHT_ALT_PRESSED)));
-    fclose(file);
-}
-
 static void append_key_event(const KEY_EVENT_RECORD *event) {
-    log_key_event(event);
     if (!event->bKeyDown) return;
     int alt = (event->dwControlKeyState & (LEFT_ALT_PRESSED | RIGHT_ALT_PRESSED)) != 0;
     int ctrl = (event->dwControlKeyState & (LEFT_CTRL_PRESSED | RIGHT_CTRL_PRESSED)) != 0;
