@@ -290,7 +290,9 @@ class WindowsSession(TerminalSession):
             _check(SetConsoleCtrlHandler(None, True), "SetConsoleCtrlHandler")
             _check(GenerateConsoleCtrlEvent(event, 0), "GenerateConsoleCtrlEvent")
         finally:
-            SetConsoleCtrlHandler(None, False)
+            # Keep the ignore state: the generated event is delivered
+            # asynchronously and restoring the default handler here would let
+            # the pending Ctrl+C terminate this test process.
             FreeConsole()
 
     def poll(self):
