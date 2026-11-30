@@ -75,23 +75,6 @@ def main(argv: list[str] | None = None) -> int:
                 # Keep building the remaining suites so one run reports all failures.
                 continue
     pty_dir = ROOT / "noedit/tests/pty"
-    if os.name == "nt":
-        _r = _sp_min = None
-        import subprocess as _sp2
-        _r = _sp2.run([sys.executable, str(pty_dir / "conpty_min.py")], capture_output=True, text=True, timeout=60)
-        print("MIN CTYPES stdout:", _r.stdout, "\nMIN CTYPES stderr:", _r.stderr)
-    if os.name == "nt" and zig:
-        probe_src = pty_dir / "conpty_probe.c"
-        probe_exe = tests_dir / ("conpty_probe" + target.suffix)
-        run_checked([zig, "cc", "--target=x86_64-windows-gnu", "-std=c11",
-                     "-D_WIN32_WINNT=0x0A00", str(probe_src), "-o", str(probe_exe)], timeout=120)
-        import subprocess as _sp
-        _env = os.environ.copy()
-        _env["PROBE_BINARY"] = str(binary)
-        _env["NOEDIT_DIAG"] = "1"
-        _r = _sp.run([str(probe_exe)], env=_env, capture_output=True, text=True, timeout=60)
-        print("PROBE stdout:", _r.stdout)
-        print("PROBE stderr:", _r.stderr)
     try:
         run_checked([sys.executable, str(pty_dir / "test_tui.py"), str(binary)], timeout=240)
         if os.name == "nt":

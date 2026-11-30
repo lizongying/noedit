@@ -22,10 +22,6 @@ class COORD(ctypes.Structure):
     _fields_ = [("X", SHORT), ("Y", SHORT)]
 
 
-class SECURITY_ATTRIBUTES(ctypes.Structure):
-    _fields_ = [("nLength", DWORD), ("lpSecurityDescriptor", ctypes.c_void_p), ("bInheritHandle", BOOL)]
-
-
 class STARTUPINFOW(ctypes.Structure):
     # Must mirror the Windows SDK layout exactly. Omitted fields shift dwFlags
     # and the standard handles, which makes CreateProcessW fail with ERROR_INVALID_PARAMETER.
@@ -87,8 +83,7 @@ def _bind(name, argtypes, restype, *, dll="kernel32"):
     return function
 
 
-CreatePipe = _bind("CreatePipe", [ctypes.POINTER(HANDLE), ctypes.POINTER(HANDLE), ctypes.POINTER(SECURITY_ATTRIBUTES), DWORD], BOOL)
-SetHandleInformation = _bind("SetHandleInformation", [HANDLE, DWORD, DWORD], BOOL)
+CreatePipe = _bind("CreatePipe", [ctypes.POINTER(HANDLE), ctypes.POINTER(HANDLE), ctypes.c_void_p, DWORD], BOOL)
 CreatePseudoConsole = _bind("CreatePseudoConsole", [COORD, HANDLE, HANDLE, DWORD, ctypes.POINTER(HANDLE)], ctypes.HRESULT)
 ResizePseudoConsole = _bind("ResizePseudoConsole", [HANDLE, COORD], ctypes.HRESULT)
 ClosePseudoConsole = _bind("ClosePseudoConsole", [HANDLE], None)
@@ -139,7 +134,6 @@ PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE = 0x20016
 EXTENDED_STARTUPINFO_PRESENT = 0x00080000
 CREATE_UNICODE_ENVIRONMENT = 0x00000400
 SetConsoleCtrlHandler = _bind("SetConsoleCtrlHandler", [ctypes.c_void_p, BOOL], BOOL)
-HANDLE_FLAG_INHERIT = 0x00000001
 STILL_ACTIVE = 259
 WAIT_TIMEOUT = 258
 
@@ -176,20 +170,17 @@ class WindowsSession(TerminalSession):
         self.peak_rss_bytes = 0
         child_env = os.environ.copy()
         child_env["TERM"] = "xterm-256color"
-        child_env["NOEDIT_DIAG"] = "1"
         if env:
             child_env.update(env)
-        security = SECURITY_ATTRIBUTES(ctypes.sizeof(SECURITY_ATTRIBUTES), None, True)
         input_read = self.conpty_input
         output_write = self.conpty_output
         child_output = HANDLE()
         try:
-            _check(CreatePipe(ctypes.byref(input_read), ctypes.byref(self.input_write), ctypes.byref(security), 0), "CreatePipe input")
-            _check(CreatePipe(ctypes.byref(child_output), ctypes.byref(output_write), ctypes.byref(security), 0), "CreatePipe output")
-            # The ConPTY ends stay inheritable and must remain open for the
-            # lifetime of the pseudoconsole; only the parent-facing ends are hidden.
-            _check(SetHandleInformation(self.input_write, HANDLE_FLAG_INHERIT, 0), "protect parent input")
-            _check(SetHandleInformation(child_output, HANDLE_FLAG_INHERIT, 0), "protect parent output")
+            # Create the ConPTY pipes with the default security descriptor and
+            # keep the pseudoconsole ends open for the lifetime of the console,
+            # exactly as the documented ConPTY sample does.
+            _check(CreatePipe(ctypes.byref(input_read), ctypes.byref(self.input_write), None, 0), "CreatePipe input")
+            _check(CreatePipe(ctypes.byref(child_output), ctypes.byref(output_write), None, 0), "CreatePipe output")
             _check_hresult(CreatePseudoConsole(COORD(cols, rows), input_read, output_write, 0, ctypes.byref(self.pty)), "CreatePseudoConsole")
 
             size = SIZE_T()
@@ -218,12 +209,6 @@ class WindowsSession(TerminalSession):
             # ConPTY connects the client's standard handles itself. Setting
             # STARTF_USESTDHANDLES here would require valid hStd* handles.
             startup.lpAttributeList = attributes.value
-            print(
-                f"ConPTY attr: hpc={self.pty.value:#x} list={attributes.value:#x} "
-                f"cb={startup.cb} size={size.value} attrbytes={self.attribute_buffer.raw[:56].hex()} " \
-                f"expect_hpc={self.pty.value:016x}",
-                flush=True,
-            )
             environment = "\x00".join(f"{key}={value}" for key, value in sorted(child_env.items(), key=lambda item: item[0].upper())) + "\x00\x00"
             environment_buffer = ctypes.create_string_buffer(environment.encode("utf-16-le"))
             command = subprocess.list2cmdline([str(binary), *map(str, args)])
@@ -235,29 +220,18 @@ class WindowsSession(TerminalSession):
                     None,
                     None,
                     False,
-                    EXTENDED_STARTUPINFO_PRESENT,
-                    None,
+                    EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT,
+                    environment_buffer,
                     None,
                     ctypes.byref(startup),
                     ctypes.byref(self.process),
                 ),
                 "CreateProcessW",
             )
-            FreeConsole()
-            ctypes.set_last_error(0)
-            attached = AttachConsole(self.process.dwProcessId)
-            print(f"ConPTY attach: pid={self.process.dwProcessId} attached={attached} err={ctypes.get_last_error()}", flush=True)
-            FreeConsole()
             self.output_read = child_output
             child_output = HANDLE()
             DeleteProcThreadAttributeList(attributes)
             self.attribute_buffer = None
-            self.read_for(2.5)
-            print(
-                f"ConPTY diagnostic: pid={self.process.dwProcessId}, exit={self.poll()}, "
-                f"output={bytes(self.output[:800])!r}",
-                flush=True,
-            )
         except BaseException:
             for handle in (input_read, output_write, child_output, self.input_write, self.output_read, self.pty):
                 _close(handle)
