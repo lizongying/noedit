@@ -41,25 +41,42 @@ int main(void) {
         return 1;
     }
 
-    wchar_t command[] = L"cmd.exe /d /c echo NATIVE_PROBE_OK & ver";
+    /* Write a marker from the child itself so we can tell whether it ran. */
+    wchar_t command[] = L"cmd.exe /d /c echo NATIVE_PROBE_OK > %TEMP%\\conpty_probe_marker.txt";
     PROCESS_INFORMATION process = {0};
     BOOL created = CreateProcessW(NULL, command, NULL, NULL, FALSE,
         EXTENDED_STARTUPINFO_PRESENT, NULL, NULL, &startup.StartupInfo, &process);
     fprintf(stderr, "native CreateProcessW: result=%d error=%lu size=%llu hpc=%p\n",
             created, GetLastError(), (unsigned long long)sizeof(startup), (void *)pty);
     if (created) {
+        DWORD wait = WaitForSingleObject(process.hProcess, 3000);
+        DWORD code = 1;
+        GetExitCodeProcess(process.hProcess, &code);
+        fprintf(stderr, "native child: wait=%lu exit=%lu\n", wait, code);
+
+        char marker[MAX_PATH];
+        GetEnvironmentVariableA("TEMP", marker, sizeof(marker));
+        strcat_s(marker, sizeof(marker), "\\conpty_probe_marker.txt");
+        FILE *f = fopen(marker, "r");
+        fprintf(stderr, "native marker file: %s\n", f ? "PRESENT" : "MISSING");
+        if (f) {
+            char line[256] = {0};
+            fgets(line, sizeof(line), f);
+            fprintf(stderr, "native marker content: %s", line);
+            fclose(f);
+            remove(marker);
+        }
+
         char buffer[4096];
         DWORD available = 0;
-        for (int i = 0; i < 50; i++) {
-            Sleep(20);
-            if (!PeekNamedPipe(output_read, NULL, 0, NULL, &available, NULL) || available == 0) continue;
+        PeekNamedPipe(output_read, NULL, 0, NULL, &available, NULL);
+        fprintf(stderr, "native ConPTY bytes available=%lu\n", available);
+        if (available > 0) {
             DWORD read = 0;
             ReadFile(output_read, buffer, sizeof(buffer) - 1, &read, NULL);
             buffer[read] = '\0';
             fprintf(stderr, "native ConPTY output: %s\n", buffer);
-            break;
         }
-        WaitForSingleObject(process.hProcess, 2000);
         CloseHandle(process.hThread);
         CloseHandle(process.hProcess);
     }
