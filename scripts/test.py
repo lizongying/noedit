@@ -11,7 +11,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from build import ROOT, TARGETS, binary_magic, build_one, build_platform, compiler_path, host_target, source_version, verify_compiler
+from build import ROOT, TARGETS, binary_magic, build_one, build_platform, cc_executable, compiler_path, host_target, source_version, verify_compiler
 
 
 def run_checked(command: list[str], *, env: dict[str, str] | None = None, timeout: int = 180) -> subprocess.CompletedProcess:
@@ -59,7 +59,7 @@ def main(argv: list[str] | None = None) -> int:
     failed = 0
     for source in sources:
         output = tests_dir / (source.stem + target.suffix)
-        command = [no, "build", "-cc", target.compiler, "-target", target.nolang, "-o", str(output), str(source.relative_to(ROOT))]
+        command = [no, "build", "-cc", cc_executable(target, zig), "-target", target.nolang, "-o", str(output), str(source.relative_to(ROOT))]
         print(f"== {source.stem} ==", flush=True)
         try:
             run_checked(command, env=env, timeout=120)

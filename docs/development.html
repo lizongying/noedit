@@ -46,7 +46,7 @@
           <li>Linux/Windows 使用 Zig 0.16.0；macOS 使用 clang；重建补丁编译器需要 Go 1.27.3 和 LLVM 21。</li>
           <li>PTY 集成测试使用 Python 3 标准库，无第三方 Python 依赖。</li>
         </ul>
-        <p>CI 先用 <code>setup-nolang@v0.4.41</code> 获取匹配源码，再运行 <code>python3 scripts/bootstrap-nolang.py</code> 应用最小补丁，通过 <code>genstdsig</code> 与 <code>go build</code> 跨平台重建。设置 <code>NOLANG_SRC</code> 后可复现同一过程；未修复的官方二进制不能编译本项目合法的 FFI 指针代码。</p>
+        <p>CI 先用 <code>setup-nolang@v0.4.41</code> 获取匹配源码，再运行 <code>python3 scripts/bootstrap-nolang.py</code> 应用最小补丁，通过 <code>genstdsig</code> 与 <code>go build</code> 跨平台重建。Windows 使用 Python 标准库下载并解压同一官方源码包，避开 Git Bash <code>tar</code> 的盘符路径问题。设置 <code>NOLANG_SRC</code> 后可复现同一过程；未修复的官方二进制不能编译本项目合法的 FFI 指针代码。</p>
 
         <h2 id="commands">常用命令</h2>
         <div class="table-wrap"><table><thead><tr><th>命令</th><th>作用</th></tr></thead><tbody>

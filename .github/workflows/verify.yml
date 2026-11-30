@@ -96,7 +96,7 @@ jobs:
         with:
           version: 0.16.0
       - uses: KyleMayes/install-llvm-action@v2
-        if: matrix.target != 'darwin/amd64'
+        if: matrix.target != 'darwin/amd64' && matrix.target != 'windows/amd64'
         with:
           version: '21.1.8'
           directory: ${{ runner.temp }}/llvm
@@ -107,6 +107,10 @@ jobs:
           prefix="$(brew --prefix llvm@21)"
           echo "LLVM_PATH=$prefix" >> "$GITHUB_ENV"
           echo "$prefix/bin" >> "$GITHUB_PATH"
+      - name: Expose LLVM tools
+        if: runner.os != 'Windows'
+        run: |
+          python -c 'import os, pathlib; p = pathlib.Path(os.environ["LLVM_PATH"]) / "bin"; assert p.is_dir(), p; pathlib.Path(os.environ["GITHUB_PATH"]).open("a", encoding="utf-8").write(str(p) + "\n")'
       - name: Set up Nolang
         if: runner.os != 'Windows'
         uses: lizongying/nolang/.github/actions/setup-nolang@v0.4.41

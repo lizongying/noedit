@@ -45,8 +45,11 @@ class Target:
 TARGETS = {
     "linux/amd64": Target("linux/amd64", "ubuntu-24.04", "x86_64-linux-gnu", "x86_64-linux-gnu", "zig", "posix"),
     "linux/arm64": Target("linux/arm64", "ubuntu-24.04-arm", "aarch64-linux-gnu", "aarch64-linux-gnu", "zig", "posix"),
-    "darwin/amd64": Target("darwin/amd64", "macos-15-intel", "x86_64-macos-none", "x86_64-apple-macos11.0", "clang", "posix"),
-    "darwin/arm64": Target("darwin/arm64", "macos-15", "aarch64-macos-none", "arm64-apple-macos11.0", "clang", "posix"),
+    # The versioned Apple triple keeps LLVM's module triple aligned with the C
+    # objects. The older *-macos-none spelling is normalized by clang to the
+    # build host's SDK version (for example macOS 27), silently raising minos.
+    "darwin/amd64": Target("darwin/amd64", "macos-15-intel", "x86_64-apple-macosx11.0.0", "x86_64-apple-macos11.0", "clang", "posix"),
+    "darwin/arm64": Target("darwin/arm64", "macos-15", "aarch64-apple-macosx11.0.0", "arm64-apple-macos11.0", "clang", "posix"),
     "windows/amd64": Target("windows/amd64", "windows-2025", "x86_64-w64-windows-gnu", "x86_64-w64-windows-gnu", "zig", "windows"),
 }
 
@@ -102,12 +105,22 @@ def normalized_c_triple(triple: str) -> str:
     return triple
 
 
+def cc_executable(target: Target, zig: str | None = None) -> str:
+    if target.compiler == "zig":
+        return zig or "zig"
+    # LLVM's standalone clang on macOS does not locate the Apple SDK by
+    # default. The system driver is required for native Mach-O linking.
+    if target.os == "darwin":
+        return "/usr/bin/clang"
+    return target.compiler
+
+
 def c_command(target: Target, zig: str | None = None) -> list[str]:
     if target.compiler == "zig":
         if not zig:
             raise SystemExit("Zig is required for Linux and Windows targets")
         return [zig, "cc", "--target=" + normalized_c_triple(target.c_triple)]
-    return [target.compiler, "--target=" + target.c_triple]
+    return [cc_executable(target), "--target=" + target.c_triple]
 
 
 def archive_command(target: Target, archive: Path, objects: list[Path], zig: str | None = None) -> list[str]:
@@ -147,6 +160,19 @@ def binary_magic(path: Path, target: Target) -> bool:
     return offset + 4 <= len(data) and data[offset:offset + 4] == b"PE\0\0"
 
 
+def verify_macos_deployment(path: Path) -> None:
+    result = subprocess.run(["otool", "-l", str(path)], capture_output=True, text=True, check=False)
+    if result.returncode != 0:
+        raise SystemExit(f"otool failed for {path}: {result.stderr.strip()}")
+    match = re.search(r"cmd LC_BUILD_VERSION\n(?:.*\n)*?\s*minos ([0-9.]+)", result.stdout)
+    if not match:
+        raise SystemExit(f"Mach-O has no LC_BUILD_VERSION minimum: {path}")
+    actual = match.group(1)
+    if actual != "11.0":
+        raise SystemExit(f"macOS deployment target is {actual}, want 11.0: {path}")
+    print(f"macOS deployment target: {actual}")
+
+
 def source_diff() -> bytes:
     result = subprocess.run(["git", "diff", "--binary", "--", "noedit/main.no"], cwd=ROOT, capture_output=True, check=False)
     if result.returncode != 0:
@@ -161,8 +187,9 @@ def build_one(target: Target, output: Path, version: str, no: str, *, run_binary
             raise SystemExit("Zig not found in PATH")
     else:
         zig = None
-        if not shutil.which("clang"):
-            raise SystemExit("clang not found in PATH")
+        clang = cc_executable(target)
+        if not shutil.which(clang):
+            raise SystemExit(f"C compiler not found in PATH: {clang}")
     output = output.resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
     build_dir = ROOT / "tmp/build" / target.name.replace("/", "-")
@@ -171,7 +198,7 @@ def build_one(target: Target, output: Path, version: str, no: str, *, run_binary
     before_diff = source_diff()
     env = os.environ.copy()
     env["NOLANG_LINK_DIRS"] = str(build_dir)
-    cc = "zig" if target.compiler == "zig" else "clang"
+    cc = cc_executable(target, zig)
     command = [no, "build", "-cc", cc, "-target", target.nolang, f"-ld-VERSION={version}", "-o", str(output), "noedit/main.no"]
     run(command, env=env)
     if SOURCE.read_bytes() != before_source or source_diff() != before_diff:
@@ -180,6 +207,8 @@ def build_one(target: Target, output: Path, version: str, no: str, *, run_binary
         raise SystemExit(f"missing or empty output: {output}")
     if not binary_magic(output, target):
         raise SystemExit(f"wrong binary format for {target.name}: {output}")
+    if target.os == "darwin":
+        verify_macos_deployment(output)
     native = target.name == host_target()
     if native:
         result = subprocess.run([str(output), "--version"], capture_output=True, text=True, check=False)
