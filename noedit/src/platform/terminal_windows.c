@@ -430,7 +430,17 @@ int64_t noedit_write_all(int64_t fd, const char *data, int64_t length) {
 int64_t noedit_isatty(int64_t fd) {
     HANDLE handle = handle_from_fd(fd);
     DWORD mode = 0;
-    return handle != INVALID_HANDLE_VALUE && GetConsoleMode(handle, &mode) ? 1 : 0;
+    int ok = handle != INVALID_HANDLE_VALUE && GetConsoleMode(handle, &mode);
+    if (getenv("NOEDIT_DIAG") != NULL) {
+        char diag[320];
+        snprintf(diag, sizeof(diag),
+                 "[diag] isatty fd=%lld handle=%p type=%lu console=%d mode=%lu err=%lu\r\n",
+                 (long long)fd, (void *)handle,
+                 handle != INVALID_HANDLE_VALUE ? (unsigned long)GetFileType(handle) : 0UL,
+                 ok, (unsigned long)mode, (unsigned long)GetLastError());
+        noedit_write_all(fd, diag, (int64_t)strlen(diag));
+    }
+    return ok ? 1 : 0;
 }
 
 int64_t noedit_fsync(int64_t fd) {

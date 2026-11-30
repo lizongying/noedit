@@ -176,6 +176,7 @@ class WindowsSession(TerminalSession):
         self.peak_rss_bytes = 0
         child_env = os.environ.copy()
         child_env["TERM"] = "xterm-256color"
+        child_env["NOEDIT_DIAG"] = "1"
         if env:
             child_env.update(env)
         security = SECURITY_ATTRIBUTES(ctypes.sizeof(SECURITY_ATTRIBUTES), None, True)
