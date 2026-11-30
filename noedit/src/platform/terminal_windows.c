@@ -284,21 +284,33 @@ int64_t noedit_read_input(int64_t fd, char *out, int64_t cap) {
 }
 
 int64_t noedit_poll(int64_t fd, int64_t timeout_ms) {
-    if (input_length > 0 || pending_signal != 0) {
-        if (pending_signal != 0) {
-            LONG signo = pending_signal;
-            pending_signal = 0;
-            return -(int64_t)signo;
+    ULONGLONG started = GetTickCount64();
+    for (;;) {
+        if (input_length > 0 || pending_signal != 0) {
+            if (pending_signal != 0) {
+                LONG signo = pending_signal;
+                pending_signal = 0;
+                return -(int64_t)signo;
+            }
+            return 1;
         }
-        return 1;
+        HANDLE input = handle_from_fd(fd);
+        if (input == INVALID_HANDLE_VALUE) return -1;
+        DWORD wait;
+        if (timeout_ms < 0) {
+            wait = INFINITE;
+        } else {
+            ULONGLONG elapsed = GetTickCount64() - started;
+            wait = elapsed >= (ULONGLONG)timeout_ms ? 0 : (DWORD)((ULONGLONG)timeout_ms - elapsed);
+        }
+        DWORD result = WaitForSingleObject(input, wait);
+        if (result == WAIT_OBJECT_0) {
+            read_console_events();
+            continue;
+        }
+        if (result == WAIT_TIMEOUT) return 0;
+        return -1;
     }
-    HANDLE input = handle_from_fd(fd);
-    if (input == INVALID_HANDLE_VALUE) return -1;
-    DWORD wait = timeout_ms < 0 ? INFINITE : (DWORD)timeout_ms;
-    DWORD result = WaitForSingleObject(input, wait);
-    if (result == WAIT_OBJECT_0) return 1;
-    if (result == WAIT_TIMEOUT) return 0;
-    return -1;
 }
 
 int64_t noedit_signal_number(void) {
