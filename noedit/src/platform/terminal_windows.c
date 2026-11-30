@@ -428,7 +428,9 @@ int64_t noedit_write_all(int64_t fd, const char *data, int64_t length) {
 }
 
 int64_t noedit_isatty(int64_t fd) {
-    return _isatty((int)fd) ? 1 : 0;
+    HANDLE handle = handle_from_fd(fd);
+    DWORD mode = 0;
+    return handle != INVALID_HANDLE_VALUE && GetConsoleMode(handle, &mode) ? 1 : 0;
 }
 
 int64_t noedit_fsync(int64_t fd) {
