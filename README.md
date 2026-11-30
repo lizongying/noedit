@@ -22,7 +22,7 @@ noedit 是一个基于 Nolang 的现代终端 TUI 编辑器。它对标 micro，
 
 ## 构建
 
-需要 Nolang `v0.4.41` 加仓库内的最小 FFI/链接补丁，以及 C 编译器。Linux/Windows 使用 Zig 0.16.0，macOS 使用 clang。先运行 `python3 scripts/bootstrap-nolang.py`（需要 `NOLANG_SRC` 指向官方 v0.4.41 源码的 `src`），或设置 `NO` 指向已打补丁的编译器。
+需要 Nolang `v0.4.41` 加仓库内的最小 FFI/链接补丁，以及 C 编译器。Linux/Windows 使用 Zig 0.16.0，macOS 使用 clang。先运行 `python3 scripts/bootstrap-nolang.py`：默认用 Python 标准库下载官方 v0.4.41 源码，也可设置 `NOLANG_SRC` 指向本地源码的 `src`；或设置 `NO` 指向已打补丁的编译器。
 
 ```sh
 make build
