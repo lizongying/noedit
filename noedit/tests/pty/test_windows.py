@@ -165,7 +165,7 @@ def test_read_only_hardlink_and_ads():
     ads.write_text("stream", encoding="utf-8")
     editor = session(ads)
     try:
-        assert editor.wait_for("cannot open file")
+        assert editor.wait_for("cannot open file"), f"ADS output: {bytes(editor.output)[-2000:]!r}"
         quit(editor)
     finally:
         editor.close()
