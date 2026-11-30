@@ -85,7 +85,7 @@ def test_keys_undo_redo_and_help():
         editor.send("中文")
         editor.send(b"\x1a")  # Ctrl+Z
         editor.output.clear()
-        assert editor.wait_for("abcdef")
+        assert editor.wait_for("abcdef"), f"undo failed: {bytes(editor.output)[-2000:]!r}"
         editor.output.clear()
         editor.send(b"\x19")  # Ctrl+Y
         assert editor.wait_for("中文")
