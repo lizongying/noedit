@@ -204,22 +204,45 @@ class WindowsSession(TerminalSession):
             environment = "\x00".join(f"{key}={value}" for key, value in sorted(child_env.items(), key=lambda item: item[0].upper())) + "\x00\x00"
             environment_buffer = ctypes.create_string_buffer(environment.encode("utf-16-le"))
             command = subprocess.list2cmdline([str(binary), *map(str, args)])
-            command_buffer = ctypes.create_unicode_buffer(command)
-            _check(
-                CreateProcessW(
-                    None,
+            print(
+                "ConPTY diagnostic:",
+                f"startup={ctypes.sizeof(startup)}",
+                f"attributes={attributes.value:#x}",
+                f"hpc={self.pty.value:#x}",
+                f"environment-bytes={len(environment_buffer.raw)}",
+                f"environment-entries={len(child_env)}",
+                flush=True,
+            )
+            launched = False
+            variants = (
+                ("current", None, True, environment_buffer, EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT),
+                ("inherited-environment", None, True, None, EXTENDED_STARTUPINFO_PRESENT),
+                ("application-name", str(binary), True, None, EXTENDED_STARTUPINFO_PRESENT),
+                ("no-standard-handles", None, False, None, EXTENDED_STARTUPINFO_PRESENT),
+            )
+            for label, application, standard_handles, environment_pointer, flags in variants:
+                startup.dwFlags = STARTF_USESTDHANDLES if standard_handles else 0
+                command_buffer = ctypes.create_unicode_buffer(command)
+                ctypes.set_last_error(0)
+                created = CreateProcessW(
+                    application,
                     command_buffer,
                     None,
                     None,
                     False,
-                    EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT,
-                    environment_buffer,
+                    flags,
+                    environment_pointer,
                     None,
                     ctypes.byref(startup),
                     ctypes.byref(self.process),
-                ),
-                "CreateProcessW",
-            )
+                )
+                error = ctypes.get_last_error()
+                print(f"ConPTY CreateProcessW {label}: result={created}, error={error}", flush=True)
+                if created:
+                    launched = True
+                    break
+            if not launched:
+                raise ctypes.WinError(ctypes.get_last_error())
             self.output_read = child_output
             child_output = HANDLE()
             # The pseudoconsole duplicates these ends during CreateProcess. Drop
