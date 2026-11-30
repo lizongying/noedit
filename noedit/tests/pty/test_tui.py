@@ -33,7 +33,7 @@ def wait_saved(editor, timeout=4):
         if b"saved" in editor.output or b"content replaced" in editor.output:
             return
         editor.read_for(0.05)
-    raise AssertionError("save confirmation missing")
+    raise AssertionError(f"save confirmation missing: {bytes(editor.output[-2000:])!r}")
 
 
 def test_cli():
