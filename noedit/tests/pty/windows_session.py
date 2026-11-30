@@ -26,6 +26,20 @@ class SECURITY_ATTRIBUTES(ctypes.Structure):
     _fields_ = [("nLength", DWORD), ("lpSecurityDescriptor", ctypes.c_void_p), ("bInheritHandle", BOOL)]
 
 
+class STARTUPINFOW(ctypes.Structure):
+    _fields_ = [
+        ("cb", DWORD),
+        ("lpReserved", wintypes.LPWSTR),
+        ("dwFlags", DWORD),
+        ("wShowWindow", wintypes.WORD),
+        ("cbReserved2", wintypes.WORD),
+        ("lpReserved2", ctypes.POINTER(ctypes.c_byte)),
+        ("hStdInput", HANDLE),
+        ("hStdOutput", HANDLE),
+        ("hStdError", HANDLE),
+    ]
+
+
 class STARTUPINFOEXW(ctypes.Structure):
     _fields_ = [
         ("cb", DWORD),
@@ -39,6 +53,10 @@ class STARTUPINFOEXW(ctypes.Structure):
         ("hStdError", HANDLE),
         ("lpAttributeList", ctypes.c_void_p),
     ]
+
+
+class NESTED_STARTUPINFOEXW(ctypes.Structure):
+    _fields_ = [("StartupInfo", STARTUPINFOW), ("lpAttributeList", ctypes.c_void_p)]
 
 
 class PROCESS_INFORMATION(ctypes.Structure):
@@ -213,15 +231,48 @@ class WindowsSession(TerminalSession):
                 f"environment-entries={len(child_env)}",
                 flush=True,
             )
+            control_startup = STARTUPINFOW()
+            control_startup.cb = ctypes.sizeof(control_startup)
+            control_process = PROCESS_INFORMATION()
+            control_command = ctypes.create_unicode_buffer(subprocess.list2cmdline([str(binary), "--version"]))
+            ctypes.set_last_error(0)
+            control_created = CreateProcessW(
+                None,
+                control_command,
+                None,
+                None,
+                False,
+                0,
+                None,
+                None,
+                ctypes.cast(ctypes.byref(control_startup), ctypes.POINTER(STARTUPINFOEXW)),
+                ctypes.byref(control_process),
+            )
+            print(
+                f"ConPTY CreateProcessW plain-control: result={control_created}, "
+                f"error={ctypes.get_last_error()}, startup={ctypes.sizeof(control_startup)}",
+                flush=True,
+            )
+            if control_created:
+                _close(control_process.hThread)
+                _close(control_process.hProcess)
+
+            nested = NESTED_STARTUPINFOEXW()
+            nested.StartupInfo.cb = ctypes.sizeof(nested)
+            nested.StartupInfo.dwFlags = STARTF_USESTDHANDLES
+            nested.lpAttributeList = attributes.value
+            nested_pointer = ctypes.cast(ctypes.byref(nested), ctypes.POINTER(STARTUPINFOEXW))
             launched = False
             variants = (
-                ("current", None, True, environment_buffer, EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT),
-                ("inherited-environment", None, True, None, EXTENDED_STARTUPINFO_PRESENT),
-                ("application-name", str(binary), True, None, EXTENDED_STARTUPINFO_PRESENT),
-                ("no-standard-handles", None, False, None, EXTENDED_STARTUPINFO_PRESENT),
+                ("current", None, True, environment_buffer, EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT, ctypes.byref(startup)),
+                ("nested-structure", None, True, environment_buffer, EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT, nested_pointer),
+                ("inherited-environment", None, True, None, EXTENDED_STARTUPINFO_PRESENT, nested_pointer),
+                ("application-name", str(binary), True, None, EXTENDED_STARTUPINFO_PRESENT, nested_pointer),
+                ("no-standard-handles", None, False, None, EXTENDED_STARTUPINFO_PRESENT, nested_pointer),
             )
-            for label, application, standard_handles, environment_pointer, flags in variants:
+            for label, application, standard_handles, environment_pointer, flags, startup_pointer in variants:
                 startup.dwFlags = STARTF_USESTDHANDLES if standard_handles else 0
+                nested.StartupInfo.dwFlags = startup.dwFlags
                 command_buffer = ctypes.create_unicode_buffer(command)
                 ctypes.set_last_error(0)
                 created = CreateProcessW(
@@ -233,7 +284,7 @@ class WindowsSession(TerminalSession):
                     flags,
                     environment_pointer,
                     None,
-                    ctypes.byref(startup),
+                    startup_pointer,
                     ctypes.byref(self.process),
                 )
                 error = ctypes.get_last_error()
