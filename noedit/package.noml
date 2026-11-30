@@ -8,7 +8,7 @@
   organization: ''
   repository: 'https://github.com/lizongying/noedit'
   homepage: 'https://github.com/lizongying/noedit#readme'
-  license: ''
+  license: 'MIT'
   dependencies: []
   compiler: {
     version: 'v0.4.41'
