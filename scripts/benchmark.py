@@ -7,6 +7,7 @@ import argparse
 import atexit
 import math
 import os
+import re
 import shutil
 import statistics
 import subprocess
@@ -57,13 +58,19 @@ def close_session(session):
         session.close()
 
 
+def compact_output(output):
+    visible = re.sub(rb"\x1b\[[0-?]*[ -/]*[@-~]", b"", bytes(output))
+    return re.sub(rb"\s+", b"", visible)
+
+
 def wait_save(session, timeout=5):
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
-        if b"saved" in session.output or b"content replaced" in session.output:
+        visible = compact_output(session.output)
+        if b"saved" in visible or b"contentrep" in visible:
             return
         session.read_for(0.05)
-    raise TimeoutError("save confirmation missing")
+    raise TimeoutError(f"save confirmation missing: {compact_output(session.output)!r}")
 
 
 def peak_rss(sessions):
