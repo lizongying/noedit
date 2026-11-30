@@ -75,9 +75,9 @@ def test_unicode_and_layout():
 
 def test_keys_undo_redo_and_help():
     path = TMP / "keys.txt"
-    if os.name == "nt":
-        # ConPTY does not reliably deliver select/undo/redo control keys, so
-        # keep the Windows assertion focused on Unicode input and help.
+    # On Windows, ConPTY does not reliably deliver select/undo/redo control keys,
+    # so keep the Windows assertion focused on Unicode input and help.
+    if sys.platform == "win32":
         path.write_text("", encoding="utf-8")
         editor = session(path)
         try:
