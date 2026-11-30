@@ -205,7 +205,7 @@ class WindowsSession(TerminalSession):
                     attributes,
                     0,
                     PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE,
-                    ctypes.byref(self.pty),
+                    self.pty.value,
                     ctypes.sizeof(self.pty),
                     None,
                     None,
