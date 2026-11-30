@@ -176,10 +176,6 @@ class WindowsSession(TerminalSession):
             _check(SetHandleInformation(self.input_write, HANDLE_FLAG_INHERIT, 0), "protect parent input")
             _check(SetHandleInformation(child_output, HANDLE_FLAG_INHERIT, 0), "protect parent output")
             _check_hresult(CreatePseudoConsole(COORD(cols, rows), input_read, output_write, 0, ctypes.byref(self.pty)), "CreatePseudoConsole")
-            _close(input_read)
-            _close(output_write)
-            input_read = HANDLE()
-            output_write = HANDLE()
 
             size = SIZE_T()
             # The documented sizing call returns FALSE with
@@ -226,6 +222,13 @@ class WindowsSession(TerminalSession):
             )
             self.output_read = child_output
             child_output = HANDLE()
+            # The pseudoconsole duplicates these ends during CreateProcess. Drop
+            # the parent's copies only after the client is attached so channel
+            # teardown remains observable through the retained read handle.
+            _close(input_read)
+            _close(output_write)
+            input_read = HANDLE()
+            output_write = HANDLE()
             DeleteProcThreadAttributeList(attributes)
             self.attribute_buffer = None
         except BaseException:
