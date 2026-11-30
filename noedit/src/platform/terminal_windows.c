@@ -168,6 +168,12 @@ static void append_key_event(const KEY_EVENT_RECORD *event) {
     if (!event->bKeyDown) return;
     int alt = (event->dwControlKeyState & (LEFT_ALT_PRESSED | RIGHT_ALT_PRESSED)) != 0;
     int ctrl = (event->dwControlKeyState & (LEFT_CTRL_PRESSED | RIGHT_CTRL_PRESSED)) != 0;
+    int shift = (event->dwControlKeyState & SHIFT_PRESSED) != 0;
+    /* ConPTY decodes CSI 1;5I / 1;6I into a tab key with Ctrl modifiers. */
+    if (event->wVirtualKeyCode == VK_TAB && ctrl) {
+        queue_text(shift ? "\033[1;6I" : "\033[1;5I");
+        return;
+    }
     if (alt) queue_byte(27);
     if (ctrl) {
         wchar_t value = event->uChar.UnicodeChar;
