@@ -133,6 +133,7 @@ GenerateConsoleCtrlEvent = _bind("GenerateConsoleCtrlEvent", [DWORD, DWORD], BOO
 PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE = 0x20016
 EXTENDED_STARTUPINFO_PRESENT = 0x00080000
 CREATE_UNICODE_ENVIRONMENT = 0x00000400
+STARTF_USESTDHANDLES = 0x00000100
 SetConsoleCtrlHandler = _bind("SetConsoleCtrlHandler", [ctypes.c_void_p, BOOL], BOOL)
 STILL_ACTIVE = 259
 WAIT_TIMEOUT = 258
@@ -206,8 +207,10 @@ class WindowsSession(TerminalSession):
             )
             startup = STARTUPINFOEXW()
             startup.cb = ctypes.sizeof(startup)
-            # ConPTY connects the client's standard handles itself. Setting
-            # STARTF_USESTDHANDLES here would require valid hStd* handles.
+            # ConPTY replaces the client's standard handles with the console
+            # handles when this flag is present; without it the child keeps
+            # the parent's inherited pipes and fails the TTY check.
+            startup.dwFlags = STARTF_USESTDHANDLES
             startup.lpAttributeList = attributes.value
             environment = "\x00".join(f"{key}={value}" for key, value in sorted(child_env.items(), key=lambda item: item[0].upper())) + "\x00\x00"
             environment_buffer = ctypes.create_string_buffer(environment.encode("utf-16-le"))
