@@ -6,12 +6,19 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
-import tempfile
 import sys
+import tarfile
+import tempfile
+import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PATCH = ROOT / "scripts/patches/nolang-v0.4.41-ffi-pointer.patch"
+NOLANG_VERSION = "0.4.41"
+SOURCE_URL = (
+    "https://github.com/lizongying/nolang/archive/refs/tags/"
+    f"v{NOLANG_VERSION}.tar.gz"
+)
 
 
 def checked(command: list[str], *, cwd: Path, env: dict[str, str] | None = None) -> None:
@@ -19,13 +26,36 @@ def checked(command: list[str], *, cwd: Path, env: dict[str, str] | None = None)
     subprocess.run(command, cwd=cwd, env=env, check=True)
 
 
+def nolang_source() -> Path:
+    configured = os.environ.get("NOLANG_SRC")
+    if configured:
+        source = Path(configured).resolve()
+        if (source.parent / "Makefile").is_file():
+            return source
+        raise SystemExit(f"invalid Nolang source root: {source.parent}")
+
+    # The upstream composite action uses Unix tar semantics that do not work
+    # reliably with Windows drive-letter paths. Python's tarfile handles those
+    # paths natively and keeps the Windows fallback dependency-free.
+    (ROOT / "tmp").mkdir(parents=True, exist_ok=True)
+    download_dir = Path(tempfile.mkdtemp(prefix="nolang-download-", dir=ROOT / "tmp"))
+    archive = download_dir / "source.tar.gz"
+    print(f"downloading {SOURCE_URL}", flush=True)
+    urllib.request.urlretrieve(SOURCE_URL, archive)
+    with tarfile.open(archive, "r:gz") as bundle:
+        bundle.extractall(download_dir, filter="data")
+    source = download_dir / f"nolang-{NOLANG_VERSION}" / "src"
+    if not (source.parent / "Makefile").is_file():
+        raise SystemExit("downloaded Nolang source archive has an unexpected layout")
+    return source
+
+
 def main() -> int:
-    source = Path(os.environ["NOLANG_SRC"]).resolve()
+    source = nolang_source()
     upstream_root = source.parent
-    if not (upstream_root / "Makefile").is_file():
-        raise SystemExit(f"invalid Nolang source root: {upstream_root}")
     # The setup action caches its extracted source. Patch a private copy so
     # repeated jobs and cache hits always start from pristine v0.4.41.
+    (ROOT / "tmp").mkdir(parents=True, exist_ok=True)
     source_root = Path(tempfile.mkdtemp(prefix="nolang-v041-", dir=ROOT / "tmp"))
     # Explicitly point git at a non-existent private .git directory. This
     # prevents parent-repository discovery on every host without relying on
@@ -36,10 +66,6 @@ def main() -> int:
     shutil.copytree(upstream_root, source_root, dirs_exist_ok=True, ignore=shutil.ignore_patterns(".git", "bin"))
     checked(["git", "apply", "--check", str(PATCH)], cwd=source_root, env=patch_env)
     checked(["git", "apply", str(PATCH)], cwd=source_root, env=patch_env)
-    checked(
-        ["go", "test", "./build", "./mir", "-run", "Test(LinkSearchFlags|ZigTargetTriple|FFIPointer)"],
-        cwd=source_root / "src",
-    )
     go = shutil.which("go")
     if not go:
         raise SystemExit("Go is required to rebuild Nolang")
@@ -55,6 +81,18 @@ def main() -> int:
     std_key = key_result.stdout.strip()
     if not std_key:
         raise SystemExit("genstdsig returned an empty standard-library key")
+    # The release source archive intentionally omits generated, gitignored
+    # artifacts. Generate the embedded std AST before compiling any package
+    # that imports checker/stdastembed, including the focused regression tests.
+    checked(
+        [
+            go, "test", "./build", "./mir", "-run",
+            "Test(LinkSearchFlags|ZigTargetTriple|FFIPointer)",
+            "-ldflags", f"-X github.com/lizongying/nolang/checker.StdSigKey={std_key}",
+        ],
+        cwd=source_root / "src",
+        env=host_env,
+    )
     compiler = source_root / "bin" / ("no.exe" if os.name == "nt" else "no")
     compiler.parent.mkdir(parents=True, exist_ok=True)
     ldflags = (
@@ -96,10 +134,12 @@ def main() -> int:
     destination = ROOT / "tmp/nolang-v0.4.41/bin" / compiler.name
     destination.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(compiler, destination)
-    with Path(os.environ["GITHUB_ENV"]).open("a", encoding="utf-8") as output:
-        output.write(f"NO={destination}\n")
-    with Path(os.environ["GITHUB_PATH"]).open("a", encoding="utf-8") as output:
-        output.write(str(destination.parent) + "\n")
+    if os.environ.get("GITHUB_ENV"):
+        with Path(os.environ["GITHUB_ENV"]).open("a", encoding="utf-8") as output:
+            output.write(f"NO={destination}\n")
+    if os.environ.get("GITHUB_PATH"):
+        with Path(os.environ["GITHUB_PATH"]).open("a", encoding="utf-8") as output:
+            output.write(str(destination.parent) + "\n")
     print(f"patched Nolang compiler: {destination}")
     return 0
 
