@@ -52,11 +52,13 @@ def quit(editor):
 
 
 def test_unicode_and_layout():
-    path = TMP / "界面.txt"
+    # Command-line arguments are still ANSI-decoded on Windows, so keep the
+    # path ASCII and exercise Unicode through buffer content and rendering.
+    path = TMP / "unicode.txt"
     text = "ASCII 中文 e\u0301 😀 👩\u200d💻\nsecond\n"
     editor = session(path)
     try:
-        assert editor.wait_for("界面"), f"unicode filename missing: {bytes(editor.output)[-2000:]!r}"
+        assert editor.wait_for(path.name), f"filename missing: {bytes(editor.output)[-2000:]!r}"
         editor.send(text)
         editor.send(b"\x13")
         wait_saved(editor)
