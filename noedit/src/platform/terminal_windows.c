@@ -432,13 +432,19 @@ int64_t noedit_isatty(int64_t fd) {
     DWORD mode = 0;
     int ok = handle != INVALID_HANDLE_VALUE && GetConsoleMode(handle, &mode);
     if (getenv("NOEDIT_DIAG") != NULL) {
-        char diag[320];
-        snprintf(diag, sizeof(diag),
-                 "[diag] isatty fd=%lld handle=%p type=%lu console=%d mode=%lu err=%lu\r\n",
-                 (long long)fd, (void *)handle,
-                 handle != INVALID_HANDLE_VALUE ? (unsigned long)GetFileType(handle) : 0UL,
-                 ok, (unsigned long)mode, (unsigned long)GetLastError());
-        noedit_write_all(fd, diag, (int64_t)strlen(diag));
+        for (int probe = 0; probe <= 2; probe++) {
+            HANDLE probe_handle = handle_from_fd(probe);
+            DWORD probe_mode = 0;
+            int probe_console = probe_handle != INVALID_HANDLE_VALUE && GetConsoleMode(probe_handle, &probe_mode);
+            char diag[360];
+            snprintf(diag, sizeof(diag),
+                     "[diag] fd=%d handle=%p type=%lu console=%d mode=%lu err=%lu\r\n",
+                     probe, (void *)probe_handle,
+                     probe_handle != INVALID_HANDLE_VALUE ? (unsigned long)GetFileType(probe_handle) : 0UL,
+                     probe_console, (unsigned long)probe_mode, (unsigned long)GetLastError());
+            noedit_write_all(2, diag, (int64_t)strlen(diag));
+        }
+        noedit_write_all(2, "---\r\n", 5);
     }
     return ok ? 1 : 0;
 }
