@@ -124,7 +124,6 @@ GenerateConsoleCtrlEvent = _bind("GenerateConsoleCtrlEvent", [DWORD, DWORD], BOO
 PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE = 0x20016
 EXTENDED_STARTUPINFO_PRESENT = 0x00080000
 CREATE_UNICODE_ENVIRONMENT = 0x00000400
-CREATE_NEW_PROCESS_GROUP = 0x00000200
 SetConsoleCtrlHandler = _bind("SetConsoleCtrlHandler", [ctypes.c_void_p, BOOL], BOOL)
 STARTF_USESTDHANDLES = 0x00000100
 HANDLE_FLAG_INHERIT = 0x00000001
@@ -211,8 +210,8 @@ class WindowsSession(TerminalSession):
                     command_buffer,
                     None,
                     None,
-                    True,
-                    EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT | CREATE_NEW_PROCESS_GROUP,
+                    False,
+                    EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT,
                     environment_buffer,
                     None,
                     ctypes.byref(startup),
