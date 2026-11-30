@@ -285,9 +285,12 @@ class WindowsSession(TerminalSession):
         FreeConsole()
         try:
             _check(AttachConsole(self.process.dwProcessId), "AttachConsole")
-            _check(SetConsoleCtrlHandler(None, False), "SetConsoleCtrlHandler")
+            # NULL handler with TRUE makes this process ignore console control
+            # events, so the broadcast to the child's console does not kill us.
+            _check(SetConsoleCtrlHandler(None, True), "SetConsoleCtrlHandler")
             _check(GenerateConsoleCtrlEvent(event, 0), "GenerateConsoleCtrlEvent")
         finally:
+            SetConsoleCtrlHandler(None, False)
             FreeConsole()
 
     def poll(self):
