@@ -142,6 +142,8 @@ command = (key i64, mods i64) (cmd i64) {
 
         key == input.KEY-CTRL-SHIFT-TAB -> cmd = CMD-PREV-TAB
 
+        key == 9 && mods & input.MOD-SHIFT != 0 -> cmd = CMD-PREV-TAB
+
         -> cmd = CMD-INSERT
     }
 }

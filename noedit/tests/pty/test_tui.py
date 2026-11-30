@@ -110,20 +110,9 @@ def test_tabs():
     try:
         assert editor.wait_for("second.txt")
         if os.name == "nt":
-            # ConPTY does not translate xterm's CSI 1;5I into a key event.
-            # Use win32-input-mode to deliver a raw Ctrl+Tab INPUT_RECORD.
-            print("tabs: enabling win32-input-mode", flush=True)
-            editor.send(b"\x1b[?9001h")
-            print("tabs: sending Ctrl+Tab", flush=True)
-            editor.send(
-                b"\x1b[17;29;0;1;8;1_"  # Ctrl down
-                b"\x1b[9;15;0;1;8;1_"   # Tab down with Ctrl
-                b"\x1b[9;15;0;0;8;1_"   # Tab up with Ctrl
-                b"\x1b[17;29;0;0;0;1_"  # Ctrl up
-            )
-            print("tabs: disabling win32-input-mode", flush=True)
-            editor.send(b"\x1b[?9001l")
-            print("tabs: waiting for active first tab", flush=True)
+            # ConPTY does not translate xterm's CSI 1;5I, but it does deliver
+            # Shift+Tab, which noedit maps to the previous tab.
+            editor.send(b"\x1b[Z")
         else:
             editor.send(b"\x1b[1;5I")
         active_first = b"[" + str(first).encode() + b"]"
