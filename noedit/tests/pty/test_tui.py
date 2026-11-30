@@ -109,7 +109,8 @@ def test_tabs():
     try:
         assert editor.wait_for("second.txt")
         editor.send(b"\x1b[1;5I")
-        assert editor.wait_for("first.txt")
+        active_first = b"[" + str(first).encode() + b"]"
+        assert editor.wait_for(active_first), f"tab switch failed: {compact_output(editor.output)!r}"
         editor.send("!")
         editor.send(b"\x13")
         wait_saved(editor)
