@@ -218,6 +218,11 @@ class WindowsSession(TerminalSession):
             # ConPTY connects the client's standard handles itself. Setting
             # STARTF_USESTDHANDLES here would require valid hStd* handles.
             startup.lpAttributeList = attributes.value
+            print(
+                f"ConPTY attr: hpc={self.pty.value:#x} list={attributes.value:#x} "
+                f"cb={startup.cb} size={size.value} attrbytes={self.attribute_buffer.raw[:40].hex()}",
+                flush=True,
+            )
             environment = "\x00".join(f"{key}={value}" for key, value in sorted(child_env.items(), key=lambda item: item[0].upper())) + "\x00\x00"
             environment_buffer = ctypes.create_string_buffer(environment.encode("utf-16-le"))
             command = subprocess.list2cmdline([str(binary), *map(str, args)])
