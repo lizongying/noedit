@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import atexit
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -27,15 +28,21 @@ def session(*args, **kwargs):
     return create_session(BINARY, *args, **kwargs)
 
 
+def compact_output(output):
+    visible = re.sub(rb"\x1b\[[0-?]*[ -/]*[@-~]", b"", bytes(output))
+    return re.sub(rb"\s+", b"", visible)
+
+
 def wait_saved(editor, timeout=4):
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
-        if b"saved" in editor.output:
+        visible = compact_output(editor.output)
+        if b"saved" in visible:
             return "saved"
-        if b"content replaced" in editor.output:
+        if b"contentrep" in visible:
             return "content replaced"
         editor.read_for(0.05)
-    raise AssertionError("save confirmation missing")
+    raise AssertionError(f"save confirmation missing: {compact_output(editor.output)!r}")
 
 
 def quit(editor):
@@ -49,7 +56,7 @@ def test_unicode_and_layout():
     text = "ASCII 中文 e\u0301 😀 👩\u200d💻\nsecond\n"
     editor = session(path)
     try:
-        assert editor.wait_for("界面"), path.name
+        assert editor.wait_for("界面"), f"unicode filename missing: {bytes(editor.output)[-2000:]!r}"
         editor.send(text)
         editor.send(b"\x13")
         wait_saved(editor)
