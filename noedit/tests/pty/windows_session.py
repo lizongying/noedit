@@ -75,7 +75,7 @@ def _bind(name, argtypes, restype, *, dll="kernel32"):
 
 CreatePipe = _bind("CreatePipe", [ctypes.POINTER(HANDLE), ctypes.POINTER(HANDLE), ctypes.POINTER(SECURITY_ATTRIBUTES), DWORD], BOOL)
 SetHandleInformation = _bind("SetHandleInformation", [HANDLE, DWORD, DWORD], BOOL)
-InitializePseudoConsole = _bind("InitializePseudoConsole", [COORD, HANDLE, HANDLE, DWORD, ctypes.POINTER(HANDLE)], ctypes.HRESULT)
+CreatePseudoConsole = _bind("CreatePseudoConsole", [COORD, HANDLE, HANDLE, DWORD, ctypes.POINTER(HANDLE)], ctypes.HRESULT)
 ResizePseudoConsole = _bind("ResizePseudoConsole", [HANDLE, COORD], ctypes.HRESULT)
 ClosePseudoConsole = _bind("ClosePseudoConsole", [HANDLE], None)
 InitializeProcThreadAttributeList = _bind(
@@ -175,7 +175,7 @@ class WindowsSession(TerminalSession):
             _check(SetHandleInformation(output_write, HANDLE_FLAG_INHERIT, 0), "protect ConPTY output")
             _check(SetHandleInformation(self.input_write, HANDLE_FLAG_INHERIT, 0), "protect parent input")
             _check(SetHandleInformation(child_output, HANDLE_FLAG_INHERIT, 0), "protect parent output")
-            _check_hresult(InitializePseudoConsole(COORD(cols, rows), input_read, output_write, 0, ctypes.byref(self.pty)), "InitializePseudoConsole")
+            _check_hresult(CreatePseudoConsole(COORD(cols, rows), input_read, output_write, 0, ctypes.byref(self.pty)), "CreatePseudoConsole")
             _close(input_read)
             _close(output_write)
             input_read = HANDLE()
