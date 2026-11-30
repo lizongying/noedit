@@ -438,8 +438,8 @@ int64_t noedit_isatty(int64_t fd) {
             int probe_console = probe_handle != INVALID_HANDLE_VALUE && GetConsoleMode(probe_handle, &probe_mode);
             char diag[360];
             snprintf(diag, sizeof(diag),
-                     "[diag] fd=%d handle=%p type=%lu console=%d mode=%lu err=%lu\r\n",
-                     probe, (void *)probe_handle,
+                     "[diag] pid=%lu fd=%d handle=%p type=%lu console=%d mode=%lu err=%lu\r\n",
+                     (unsigned long)GetCurrentProcessId(), probe, (void *)probe_handle,
                      probe_handle != INVALID_HANDLE_VALUE ? (unsigned long)GetFileType(probe_handle) : 0UL,
                      probe_console, (unsigned long)probe_mode, (unsigned long)GetLastError());
             noedit_write_all(2, diag, (int64_t)strlen(diag));
