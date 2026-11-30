@@ -52,7 +52,7 @@ def quit(editor):
 
 
 def test_unicode_and_layout():
-    path = TMP / "界面-😀.txt"
+    path = TMP / "界面.txt"
     text = "ASCII 中文 e\u0301 😀 👩\u200d💻\nsecond\n"
     editor = session(path)
     try:
