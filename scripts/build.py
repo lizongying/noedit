@@ -115,6 +115,15 @@ def cc_executable(target: Target, zig: str | None = None) -> str:
     return target.compiler
 
 
+def nolang_cc(target: Target, zig: str | None = None) -> str:
+    # Nolang recognizes the Zig driver by its command name and adds the `cc`
+    # subcommand itself. Passing an absolute executable path would make it run
+    # `zig -O2 ...` as a top-level Zig command.
+    if target.compiler == "zig":
+        return "zig"
+    return cc_executable(target, zig)
+
+
 def c_command(target: Target, zig: str | None = None) -> list[str]:
     if target.compiler == "zig":
         if not zig:
@@ -198,7 +207,7 @@ def build_one(target: Target, output: Path, version: str, no: str, *, run_binary
     before_diff = source_diff()
     env = os.environ.copy()
     env["NOLANG_LINK_DIRS"] = str(build_dir)
-    cc = cc_executable(target, zig)
+    cc = nolang_cc(target, zig)
     command = [no, "build", "-cc", cc, "-target", target.nolang, f"-ld-VERSION={version}", "-o", str(output), "noedit/main.no"]
     run(command, env=env)
     if SOURCE.read_bytes() != before_source or source_diff() != before_diff:
