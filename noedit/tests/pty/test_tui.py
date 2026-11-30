@@ -281,8 +281,9 @@ def main():
         test_large_file_confirmation,
     ]
     for test in tests:
+        print(f"RUN {test.__name__}", flush=True)
         test()
-        print(f"PASS {test.__name__}")
+        print(f"PASS {test.__name__}", flush=True)
     print("PTY tests passed")
 
 
