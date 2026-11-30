@@ -40,7 +40,10 @@ def wait_saved(editor, timeout=4):
         if b"saved" in visible or b"contentreplaced" in visible:
             return
         editor.read_for(0.05)
-    raise AssertionError("save confirmation missing")
+    raise AssertionError(
+        f"save confirmation missing: compact={compact_output(editor.output)[-500:]!r} "
+        f"raw={bytes(editor.output[-500:])!r}"
+    )
 
 
 def test_cli():
