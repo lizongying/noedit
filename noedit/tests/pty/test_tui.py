@@ -109,7 +109,19 @@ def test_tabs():
     editor = PtyEditor(first, second, env={"NOEDIT_KEYLOG": str(keylog)})
     try:
         assert editor.wait_for("second.txt")
-        editor.send(b"\x1b[1;5I")
+        if os.name == "nt":
+            # ConPTY does not translate xterm's CSI 1;5I into a key event.
+            # Use win32-input-mode to deliver a raw Ctrl+Tab INPUT_RECORD.
+            editor.send(b"\x1b[?9001h")
+            editor.send(
+                b"\x1b[17;29;0;1;8;1_"  # Ctrl down
+                b"\x1b[9;15;0;1;8;1_"   # Tab down with Ctrl
+                b"\x1b[9;15;0;0;8;1_"   # Tab up with Ctrl
+                b"\x1b[17;29;0;0;0;1_"  # Ctrl up
+            )
+            editor.send(b"\x1b[?9001l")
+        else:
+            editor.send(b"\x1b[1;5I")
         active_first = b"[" + str(first).encode() + b"]"
         assert editor.wait_for(active_first), (
             f"tab switch failed: {compact_output(editor.output)!r}; "
