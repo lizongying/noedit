@@ -60,10 +60,12 @@ def test_unicode_and_layout():
     try:
         assert editor.wait_for(path.name), f"filename missing: {bytes(editor.output)[-2000:]!r}"
         editor.send(text)
+        editor.read_for(0.2)
         editor.send(b"\x13")
         wait_saved(editor)
         quit(editor)
-        assert path.read_text(encoding="utf-8") == text
+        actual = path.read_text(encoding="utf-8")
+        assert actual == text, f"unicode content mismatch: {actual!r} != {text!r}"
         assert "中文".encode() in editor.output
     finally:
         editor.close()
