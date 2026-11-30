@@ -1,6 +1,6 @@
 ; Safe file loading and atomic saving.
 
-# /noedit/src/platform/terminal
+# noedit/src/platform/terminal
 
 MAX-FILE-BYTES = 67108864
 

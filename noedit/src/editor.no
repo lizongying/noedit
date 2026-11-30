@@ -1,14 +1,14 @@
 ; Application controller and non-modal editor interaction.
 
-# /noedit/src/model/buffer
-# /noedit/src/io/files
-# /noedit/src/platform/terminal
-# /noedit/src/render/renderer _
-# /noedit/src/tui/input
-# /noedit/src/tui/keymap
-# /noedit/src/tui/layout _
-# /noedit/src/tui/mouse
-# /noedit/src/util/arith
+# noedit/src/model/buffer
+# noedit/src/io/files
+# noedit/src/platform/terminal
+# noedit/src/render/renderer _
+# noedit/src/tui/input
+# noedit/src/tui/keymap
+# noedit/src/tui/layout _
+# noedit/src/tui/mouse
+# noedit/src/util/arith
 
 PROMPT-NONE = 0
 PROMPT-OPEN = 1
@@ -291,6 +291,7 @@ editor.perform-save = (path str, force bool) {
     }
     code == -10 -> {
         .current.set-path(path - '')
+        .current.mark-saved()
         .current.capture-file-info()
         .message = message
     }

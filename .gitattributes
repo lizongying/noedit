@@ -1,0 +1,2 @@
+# Unified diffs intentionally contain context prefixes before tab-indented Go code.
+*.patch -diff whitespace=false

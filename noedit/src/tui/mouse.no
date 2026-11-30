@@ -1,6 +1,6 @@
 ; Mouse click counting and text range selection.
 
-# /noedit/src/util/arith
+# noedit/src/util/arith
 
 MOUSE-LEFT = 0
 MOUSE-MIDDLE = 1

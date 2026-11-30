@@ -1,4 +1,4 @@
-# /noedit/src/model/buffer _
+# noedit/src/model/buffer _
 
 FAILURES = 0
 check = (yes bool, message str) {

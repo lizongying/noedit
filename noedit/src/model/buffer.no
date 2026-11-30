@@ -1,7 +1,7 @@
 ; Logical document model. Offsets are Unicode code-point positions.
 
-# /noedit/src/util/arith
-# /noedit/src/platform/terminal
+# noedit/src/util/arith
+# noedit/src/platform/terminal
 
 parsed-text {
     lines []str

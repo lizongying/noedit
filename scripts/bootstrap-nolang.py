@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""Rebuild Nolang v0.4.41 with the noedit FFI and native-link patch."""
+
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import tempfile
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+PATCH = ROOT / "scripts/patches/nolang-v0.4.41-ffi-pointer.patch"
+
+
+def checked(command: list[str], *, cwd: Path, env: dict[str, str] | None = None) -> None:
+    print("+", subprocess.list2cmdline(command), flush=True)
+    subprocess.run(command, cwd=cwd, env=env, check=True)
+
+
+def main() -> int:
+    source = Path(os.environ["NOLANG_SRC"]).resolve()
+    upstream_root = source.parent
+    if not (upstream_root / "Makefile").is_file():
+        raise SystemExit(f"invalid Nolang source root: {upstream_root}")
+    # The setup action caches its extracted source. Patch a private copy so
+    # repeated jobs and cache hits always start from pristine v0.4.41.
+    source_root = Path(tempfile.mkdtemp(prefix="nolang-v041-", dir=ROOT / "tmp"))
+    # Explicitly point git at a non-existent private .git directory. This
+    # prevents parent-repository discovery on every host without relying on
+    # platform-specific GIT_CEILING_DIRECTORIES path-list syntax.
+    patch_env = os.environ.copy()
+    patch_env["GIT_DIR"] = str(source_root / ".git")
+    patch_env["GIT_WORK_TREE"] = str(source_root)
+    shutil.copytree(upstream_root, source_root, dirs_exist_ok=True, ignore=shutil.ignore_patterns(".git", "bin"))
+    checked(["git", "apply", "--check", str(PATCH)], cwd=source_root, env=patch_env)
+    checked(["git", "apply", str(PATCH)], cwd=source_root, env=patch_env)
+    checked(
+        ["go", "test", "./build", "./mir", "-run", "Test(LinkSearchFlags|ZigTargetTriple|FFIPointer)"],
+        cwd=source_root / "src",
+    )
+    go = shutil.which("go")
+    if not go:
+        raise SystemExit("Go is required to rebuild Nolang")
+    host_env = os.environ.copy()
+    host_env["GOOS"] = ""
+    host_env["GOARCH"] = ""
+    host_env["CGO_ENABLED"] = "0"
+    checked([go, "run", "./checker/genstdsig"], cwd=source_root / "src", env=host_env)
+    key_result = subprocess.run(
+        [go, "run", "./checker/genstdsig", "-key-only"],
+        cwd=source_root / "src", env=host_env, capture_output=True, text=True, check=True,
+    )
+    std_key = key_result.stdout.strip()
+    if not std_key:
+        raise SystemExit("genstdsig returned an empty standard-library key")
+    compiler = source_root / "bin" / ("no.exe" if os.name == "nt" else "no")
+    compiler.parent.mkdir(parents=True, exist_ok=True)
+    ldflags = (
+        "-s -w -X main.version=v0.4.41-noedit.1 -X main.buildDate=0 "
+        f"-X github.com/lizongying/nolang/checker.StdSigKey={std_key}"
+    )
+    checked(
+        [go, "build", "-ldflags", ldflags, "-o", str(compiler), "./cmd/no"],
+        cwd=source_root / "src",
+    )
+    if not compiler.is_file():
+        raise SystemExit(f"patched compiler missing: {compiler}")
+    version = subprocess.run([str(compiler), "version"], capture_output=True, text=True, check=True)
+    if "v0.4.41-noedit.1" not in version.stdout + version.stderr:
+        raise SystemExit(f"unexpected patched compiler version: {version.stdout}{version.stderr}")
+    smoke = ROOT / "tmp" / "bootstrap-ffi-smoke.no"
+    smoke.write_text(
+        "#{c}\nputs = (text *byte) (n i32)\n\n"
+        "check = (fd i64, cap i64) (n i32) {\n"
+        "    n = 0\n"
+        "    capacity = 4096\n"
+        "    cap > 0 -> capacity = cap\n"
+        "    buf []byte = with-len(capacity)\n"
+        "    n = puts(buf as *byte)\n"
+        "}\n\nn = 0\nn = check(0, 4)\n...\n",
+        encoding="utf-8",
+    )
+    smoke_env = os.environ.copy()
+    smoke_env["NOLANG_AST_CACHE_OFF"] = "1"
+    smoke_result = subprocess.run(
+        [str(compiler), "run", str(smoke)], cwd=ROOT, env=smoke_env,
+        capture_output=True, text=True, check=False,
+    )
+    if smoke_result.returncode != 0 or smoke_result.stdout != "\n":
+        raise SystemExit(
+            "patched compiler FFI smoke failed:\n"
+            + smoke_result.stdout + smoke_result.stderr
+        )
+    destination = ROOT / "tmp/nolang-v0.4.41/bin" / compiler.name
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(compiler, destination)
+    with Path(os.environ["GITHUB_ENV"]).open("a", encoding="utf-8") as output:
+        output.write(f"NO={destination}\n")
+    with Path(os.environ["GITHUB_PATH"]).open("a", encoding="utf-8") as output:
+        output.write(str(destination.parent) + "\n")
+    print(f"patched Nolang compiler: {destination}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,8 +1,8 @@
 ; Visual-line layout shared by rendering and mouse hit testing.
 
-# /noedit/src/model/buffer
-# /noedit/src/text/unicode
-# /noedit/src/util/arith
+# noedit/src/model/buffer
+# noedit/src/text/unicode
+# noedit/src/util/arith
 
 layout {
     rows []i64

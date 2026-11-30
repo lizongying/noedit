@@ -31,14 +31,14 @@
       <div class="sidebar-group"><p class="sidebar-title">入门</p><a href="getting-started.html">快速开始</a><a href="keybindings.html">快捷键</a></div>
       <div class="sidebar-group"><p class="sidebar-title">进阶</p><a href="safety.html">安全与限制</a></div>
       <div class="sidebar-group"><p class="sidebar-title">开发</p><a href="architecture.html" aria-current="page">项目架构</a><a href="development.html">开发与测试</a></div>
-      <div class="sidebar-footer"><a href="https://github.com/lizongying/noedit/releases/latest">最新版本 v0.1.0 ↗</a><br><a href="https://github.com/lizongying/noedit/issues">报告问题 ↗</a></div>
+      <div class="sidebar-footer"><a href="https://github.com/lizongying/noedit/releases/latest">最新版本 v0.1.1 ↗</a><br><a href="https://github.com/lizongying/noedit/issues">报告问题 ↗</a></div>
     </nav>
 
     <main id="main">
       <article>
         <p class="eyebrow">开发 · 设计</p>
         <h1>项目架构</h1>
-        <p class="lead">noedit 将业务逻辑保留在 Nolang 层，把 termios、poll、signal、文件原子操作等平台能力集中到一个 POSIX C 边界。核心模块围绕纯文档模型组织，便于独立测试。</p>
+        <p class="lead">noedit 将业务逻辑保留在 Nolang 层，把终端、文件与信号等平台能力集中到共享 fixed-width ABI，并由 POSIX 与 Windows 两个 C 后端实现。核心模块围绕纯文档模型组织，便于独立测试。</p>
 
         <h2 id="layers">分层设计</h2>
         <div class="code-block"><div class="code-label">模块关系</div><pre><code>┌─────────────────────────────────────────┐
@@ -55,14 +55,16 @@
 │                    io/files.no            │
 │                    安全加载与保存            │
 ├─────────────────────────────────────────┤
-│ platform/terminal_posix.c + terminal.no   │
-│             唯一直接访问 POSIX API 的边界    │
+│ platform/terminal_common.c + terminal.no     │
+│         ├─ terminal_posix.c  (POSIX)        │
+│         └─ terminal_windows.c (Win32)       │
+│          共享 UTF-8、Unicode 16 与 fixed ABI │
 └─────────────────────────────────────────┘</code></pre></div>
         <div class="grid-2">
           <div class="card"><span class="card-number">01 / 应用编排</span><h3>editor</h3><p>维护标签和当前文档，把键鼠事件转换为编辑命令，处理提示、帮助和保存流程。</p></div>
           <div class="card"><span class="card-number">02 / 文档模型</span><h3>buffer</h3><p>管理 UTF-8 文本、码点坐标、选区、操作级历史、查找替换和外部修改指纹。</p></div>
           <div class="card"><span class="card-number">03 / 终端交互</span><h3>tui + render</h3><p>有界解码输入，将可视行映射到网格，再生成带样式的行并只输出变化部分。</p></div>
-          <div class="card"><span class="card-number">04 / 平台边界</span><h3>platform + io</h3><p>集中处理终端控制与 POSIX 文件语义，为业务层提供可测试的 Nolang 接口。</p></div>
+          <div class="card"><span class="card-number">04 / 平台边界</span><h3>platform + io</h3><p>集中处理终端控制与跨平台文件语义，为业务层提供可测试的 Nolang 接口。</p></div>
         </div>
 
         <h2 id="event-loop">事件循环</h2>
@@ -103,9 +105,12 @@
           <tr><td><code>noedit/src/tui/layout.no</code></td><td>可视行、软换行和水平区域映射</td></tr>
           <tr><td><code>noedit/src/render/renderer.no</code></td><td>纯网格行、上一帧 diff、ANSI 样式与控制字符</td></tr>
           <tr><td><code>noedit/src/io/files.no</code></td><td>安全加载、保存错误映射与文件结果</td></tr>
-          <tr><td><code>noedit/src/platform/terminal_posix.c</code></td><td>唯一直接调用 termios、poll、signal、stat、fsync 等 API 的位置</td></tr>
-          <tr><td><code>noedit/src/platform/terminal.no</code></td><td>POSIX 平台能力的 Nolang 封装</td></tr>
-          <tr><td><code>noedit/tests/</code></td><td>独立语言测试与 Python PTY 集成测试</td></tr>
+          <tr><td><code>noedit/src/platform/terminal_platform.h</code></td><td>跨平台 fixed-width C ABI</td></tr>
+          <tr><td><code>noedit/src/platform/terminal_common.c</code></td><td>UTF-8/UTF-16、FNV-1a、Unicode 16 宽度与共享辅助函数</td></tr>
+          <tr><td><code>noedit/src/platform/terminal_posix.c</code></td><td>termios、poll、signal、stat、fsync 等 POSIX API</td></tr>
+          <tr><td><code>noedit/src/platform/terminal_windows.c</code></td><td>Wide API、ConPTY 输入转换、文件身份与原子替换</td></tr>
+          <tr><td><code>noedit/src/platform/terminal.no</code></td><td>平台能力的 Nolang 封装</td></tr>
+          <tr><td><code>noedit/tests/</code></td><td>独立语言测试与 Python PTY/ConPTY 集成测试</td></tr>
         </tbody></table></div>
 
         <h2 id="boundaries">关键设计边界</h2>

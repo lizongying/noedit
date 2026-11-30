@@ -1,5 +1,5 @@
-# /noedit/src/model/buffer _
-# /noedit/testutil/harness
+# noedit/src/model/buffer _
+# noedit/testutil/harness
 
 merged buffer
 merged.load-text('')

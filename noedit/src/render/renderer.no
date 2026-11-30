@@ -1,10 +1,10 @@
 ; ANSI screen renderer with row diffing and color degradation.
 
-# /noedit/src/model/buffer
-# /noedit/src/tui/layout _
-# /noedit/src/text/unicode
-# /noedit/src/platform/terminal
-# /noedit/src/util/arith
+# noedit/src/model/buffer
+# noedit/src/tui/layout _
+# noedit/src/text/unicode
+# noedit/src/platform/terminal
+# noedit/src/util/arith
 
 renderer {
     lines []str

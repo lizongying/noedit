@@ -1,14 +1,14 @@
 ; Export declarations
-@ /src/editor
-@ /src/io/files
-@ /src/model/buffer
-@ /src/platform/terminal
-@ /src/render/renderer
-@ /src/text/unicode
-@ /src/tui/input
-@ /src/tui/keymap
-@ /src/tui/layout
-@ /src/tui/mouse
-@ /src/util/arith
-@ /src/utils.greet
-@ /testutil/harness
+@ noedit/src/editor
+@ noedit/src/io/files
+@ noedit/src/model/buffer
+@ noedit/src/platform/terminal
+@ noedit/src/render/renderer
+@ noedit/src/text/unicode
+@ noedit/src/tui/input
+@ noedit/src/tui/keymap
+@ noedit/src/tui/layout
+@ noedit/src/tui/mouse
+@ noedit/src/util/arith
+@ noedit/src/utils.greet
+@ noedit/testutil/harness

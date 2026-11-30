@@ -14,44 +14,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
-    name: Test ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Validate documentation
-        run: python3 scripts/check-docs.py
-
-      - name: Set up Nolang
-        uses: lizongying/nolang/.github/actions/setup-nolang@v0.4.40
-        with:
-          version: v0.4.40
-          flavor: embedded
-
-      - name: Set up Zig
-        if: runner.os == 'Linux'
-        uses: mlugg/setup-zig@v2
-        with:
-          version: 0.16.0
-
-      - name: Check formatting
-        run: no fmt -d noedit
-
-      - name: Vet
-        working-directory: noedit
-        run: no vet --strict
-
-      - name: Test
-        env:
-          CC: ${{ runner.os == 'Linux' && 'zig' || 'clang' }}
-        run: sh scripts/test.sh
-
-      - name: Benchmark
-        env:
-          CC: ${{ runner.os == 'Linux' && 'zig' || 'clang' }}
-        run: sh scripts/benchmark.sh
+  verify:
+    uses: ./.github/workflows/verify.yml
+    with:
+      version: '0.1.1'

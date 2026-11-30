@@ -3,14 +3,14 @@ window.DOC_SEARCH_INDEX = [
     title: "快速开始",
     description: "安装、构建、命令行参数、环境变量与常见问题。",
     section: "入门",
-    keywords: "安装 下载 构建 make build 运行 SSH TTY TERM 鼠标 NOEDIT_MOUSE NO_COLOR",
+    keywords: "安装 下载 构建 make build 运行 SSH TTY TERM 鼠标 Windows PowerShell NOEDIT_MOUSE NO_COLOR",
     url: "getting-started.html"
   },
   {
     title: "安装与运行",
     description: "下载预编译二进制，或从源码构建 noedit。",
     section: "快速开始",
-    keywords: "release macOS Linux amd64 arm64 clang Nolang chmod 安装 运行",
+    keywords: "release macOS Linux Windows amd64 arm64 clang Nolang chmod PowerShell 安装 运行",
     url: "getting-started.html#install"
   },
   {
@@ -80,28 +80,28 @@ window.DOC_SEARCH_INDEX = [
     title: "开发与测试",
     description: "本地构建、格式检查、vet、单元测试、PTY 集成测试和基准。",
     section: "开发",
-    keywords: "开发 测试 make test scripts/test.sh PTY vet fmt benchmark CI",
+    keywords: "开发 测试 make test scripts/test.py PTY ConPTY vet fmt benchmark CI",
     url: "development.html"
   },
   {
     title: "测试策略",
     description: "独立构建的语言单元测试与覆盖终端恢复的 PTY 测试。",
     section: "开发",
-    keywords: "单元测试 集成测试 Python pty 断言 harness 测试计数 退出码",
+    keywords: "单元测试 集成测试 Python pty ctypes ConPTY 断言 harness 测试计数 退出码",
     url: "development.html#testing"
   },
   {
     title: "持续集成与发布",
-    description: "跨平台 CI、四个发布目标、校验和与版本注入。",
+    description: "五目标原生 CI、annotated tag 保护、产物白名单、校验和与版本注入。",
     section: "开发",
-    keywords: "CI release 发布 Zig clang linux darwin checksums v0.1.0 tag",
+    keywords: "CI release 发布 five targets Zig clang linux darwin windows checksums v0.1.1 tag",
     url: "development.html#ci-release"
   },
   {
     title: "安全保存",
     description: "安全加载、UTF-8 校验、大文件确认、原子保存与冲突检测。",
     section: "进阶",
-    keywords: "安全 保存 fsync rename mkstemp 原子 权限 符号链接 硬链接 外部修改 冲突",
+    keywords: "安全 保存 fsync rename ReplaceFileW ADS 只读 硬链接 Unicode 原子 权限 符号链接 外部修改 冲突 持久化",
     url: "safety.html"
   },
   {
@@ -120,7 +120,7 @@ window.DOC_SEARCH_INDEX = [
   },
   {
     title: "平台与 Unicode",
-    description: "macOS/Linux 支持、码点坐标、Tab、Unicode 字素簇与功能边界。",
+    description: "macOS/Linux/Windows 原生支持、码点坐标、Tab、Unicode 16 字素簇与功能边界。",
     section: "进阶",
     keywords: "平台 Windows Unicode emoji ZWJ 组合字符 Tab 4 语法高亮 LSP 插件 分屏",
     url: "safety.html#limits"

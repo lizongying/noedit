@@ -1,7 +1,7 @@
 ; Unicode code-point and display-width helpers.
 
-# /noedit/src/platform/terminal
-# /noedit/src/util/arith
+# noedit/src/platform/terminal
+# noedit/src/util/arith
 
 codepoint-at = (text str, index i64) (cp i64, ok bool) {
     cp = 0

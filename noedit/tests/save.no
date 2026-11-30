@@ -1,6 +1,6 @@
-# /noedit/src/io/files
-# /noedit/src/platform/terminal
-# /noedit/testutil/harness
+# noedit/src/io/files
+# noedit/src/platform/terminal
+# noedit/testutil/harness
 
 os.mkdir('tmp', 493)
 os.mkdir('tmp/tests', 493)
@@ -18,12 +18,28 @@ harness.check(result.code == -3, 'explicit load limit rejects oversized input')
 
 terminal.chmod(path, 416)
 code = files.save(path, 'updated')
-harness.check(code == 0, 'atomic overwrite')
+windows = terminal.is-windows()
+windows -> harness.check(code == -10, 'atomic overwrite with directory sync warning')
+! windows -> harness.check(code == 0, 'atomic overwrite')
 mode = terminal.stat-field(path, 0)
-harness.check(mode & 511 == 416, 'save preserves permissions')
+! windows -> harness.check(mode & 511 == 416, 'save preserves permissions')
 result.new()
 result.load(path)
 harness.check(result.text == 'updated', 'overwrite bytes round trip')
+
+windows -> {
+    terminal.chmod(path, 292)
+    code = files.save(path, 'blocked')
+    harness.check(code == -2, 'read-only target rejected')
+    terminal.chmod(path, 416)
+    unicode-path = 'tmp/tests/保存-' - terminal.pid().to-str() - '.txt'
+    code = files.save(unicode-path, 'Unicode 内容 😀')
+    harness.check(code == -10, 'Unicode path save with directory sync warning')
+    result.new()
+    result.load(unicode-path)
+    harness.check(result.code == 0 && result.text == 'Unicode 内容 😀', 'Unicode path and content round trip')
+    terminal.unlink(unicode-path)
+}
 
 code = files.save('tmp/tests', 'x')
 harness.check(code == -2, 'directory target rejected')

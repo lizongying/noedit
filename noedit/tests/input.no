@@ -1,4 +1,4 @@
-# /noedit/src/tui/input
+# noedit/src/tui/input
 
 FAILURES = 0
 check = (yes bool, message str) {

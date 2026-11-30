@@ -1,4 +1,4 @@
-# /noedit/src/text/unicode
+# noedit/src/text/unicode
 
 FAILURES = 0
 check = (yes bool, message str) {
@@ -14,6 +14,11 @@ cp, ok = unicode.codepoint-at('A世界', 1)
 check(ok && cp == 19990, 'codepoint lookup')
 check(unicode.text-width('A世界', 4) == 5, 'display width')
 check(unicode.text-width('a\tb', 4) == 5, 'tab width')
+check(unicode.char-width(0x301) == 0, 'combining mark width')
+check(unicode.char-width(0x200d) == 0, 'zero width joiner width')
+check(unicode.char-width(0xfe0f) == 0, 'variation selector width')
+check(unicode.char-width(0x1f600) == 2, 'emoji width')
+check(unicode.char-width(0x0378) == 1, 'unassigned codepoint fallback width')
 check(unicode.sanitize('a\nb') == 'a\\nb', 'control sanitization')
 FAILURES == 0 -> print('unicode tests passed')
 FAILURES > 0 -> os.exit(1)

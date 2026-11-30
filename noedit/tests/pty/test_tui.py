@@ -2,20 +2,15 @@
 """End-to-end tests for noedit using only the Python standard library."""
 
 import atexit
-import errno
-import fcntl
 import os
-import pty
-import select
 import shutil
-import signal
-import struct
 import subprocess
 import sys
 import tempfile
-import termios
 import time
 from pathlib import Path
+
+from session import create_session, platform_signals
 
 ROOT = Path(__file__).resolve().parents[3]
 BINARY = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / "tmp/noedit"
@@ -23,94 +18,21 @@ TMP = Path(tempfile.mkdtemp(prefix="noedit-pty-"))
 atexit.register(shutil.rmtree, TMP, ignore_errors=True)
 
 
-class PtyEditor:
-    def __init__(self, *args, env=None, rows=12, cols=60):
-        self.master, self.slave = pty.openpty()
-        fcntl.ioctl(self.slave, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
-        self.original_termios = termios.tcgetattr(self.slave)
-        child_env = os.environ.copy()
-        child_env["TERM"] = "xterm-256color"
-        if env:
-            child_env.update(env)
-
-        def preexec():
-            os.setsid()
-            fcntl.ioctl(self.slave, termios.TIOCSCTTY, 0)
-
-        self.proc = subprocess.Popen(
-            [str(BINARY), *map(str, args)],
-            stdin=self.slave,
-            stdout=self.slave,
-            stderr=self.slave,
-            env=child_env,
-            preexec_fn=preexec,
-            close_fds=True,
-        )
-        os.set_blocking(self.master, False)
-        self.output = bytearray()
-
-    def read_for(self, seconds):
-        deadline = time.monotonic() + seconds
-        while time.monotonic() < deadline:
-            ready, _, _ = select.select([self.master], [], [], max(0, deadline - time.monotonic()))
-            if not ready:
-                return
-            try:
-                data = os.read(self.master, 65536)
-            except OSError as exc:
-                if exc.errno in (errno.EIO, errno.EBADF):
-                    return
-                raise
-            if not data:
-                return
-            self.output.extend(data)
-
-    def wait_for(self, needle, timeout=3.0):
-        if isinstance(needle, str):
-            needle = needle.encode()
-        deadline = time.monotonic() + timeout
-        while time.monotonic() < deadline:
-            if needle in self.output:
-                return True
-            self.read_for(0.05)
-        return needle in self.output
-
-    def send(self, data):
-        if isinstance(data, str):
-            data = data.encode()
-        os.write(self.master, data)
-
-    def resize(self, rows, cols):
-        fcntl.ioctl(self.slave, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
-        os.kill(self.proc.pid, signal.SIGWINCH)
-
-    def wait(self, timeout=3.0):
-        deadline = time.monotonic() + timeout
-        while time.monotonic() < deadline:
-            self.read_for(0.05)
-            code = self.proc.poll()
-            if code is not None:
-                self.read_for(0.05)
-                return code
-        raise AssertionError("editor did not exit")
-
-    def close(self):
-        if self.proc.poll() is None:
-            self.proc.kill()
-            self.proc.wait()
-        os.close(self.master)
-        os.close(self.slave)
+def PtyEditor(*args, env=None, rows=12, cols=60):
+    return create_session(BINARY, *args, env=env, rows=rows, cols=cols)
 
 
 def assert_restored(editor):
-    assert editor.proc.poll() is not None
-    try:
-        current_termios = termios.tcgetattr(editor.slave)
-    except termios.error:
-        current_termios = termios.tcgetattr(editor.master)
-    assert current_termios == editor.original_termios, "termios was not restored"
-    assert b"\x1b[?1049l" in editor.output, "alternate screen was not left"
-    assert b"\x1b[?25h" in editor.output, "cursor was not restored"
+    editor.assert_restored()
+
+
+def wait_saved(editor, timeout=4):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if b"saved" in editor.output or b"content replaced" in editor.output:
+            return
+        editor.read_for(0.05)
+    raise AssertionError("save confirmation missing")
 
 
 def test_cli():
@@ -138,7 +60,7 @@ def test_edit_mouse_save():
         editor.send("X")
         editor.read_for(0.2)
         editor.send(b"\x13")
-        assert editor.wait_for("saved")
+        wait_saved(editor)
         editor.send(b"\x11")
         assert editor.wait(timeout=3) == 0
         actual = path.read_text(encoding="utf-8")
@@ -159,7 +81,7 @@ def test_paste_resize_focus():
         editor.resize(8, 30)
         assert editor.wait_for(b"\x1b[H", timeout=2)
         editor.send(b"\x13")
-        assert editor.wait_for("saved")
+        wait_saved(editor)
         editor.send(b"\x11")
         assert editor.wait(timeout=3) == 0
         assert path.read_bytes() == b"hello\nworld"
@@ -180,7 +102,7 @@ def test_tabs():
         assert editor.wait_for("first.txt")
         editor.send("!")
         editor.send(b"\x13")
-        assert editor.wait_for("saved")
+        wait_saved(editor)
         editor.send(b"\x11\x11")
         assert editor.wait(timeout=3) == 0
         first_text = first.read_text(encoding="utf-8")
@@ -193,12 +115,12 @@ def test_tabs():
 
 
 def test_signals():
-    for signo in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+    for signo in platform_signals():
         path = TMP / f"signal-{signo}.txt"
         editor = PtyEditor(path)
         try:
             assert editor.wait_for(path.name)
-            os.kill(editor.proc.pid, signo)
+            editor.send_signal(signo)
             assert editor.wait(timeout=3) == 0
             assert_restored(editor)
         finally:
@@ -213,7 +135,7 @@ def test_mouse_off_and_dumb():
         assert b"\x1b[?1002h" not in editor.output
         editor.send("ok")
         editor.send(b"\x13")
-        assert editor.wait_for("saved")
+        wait_saved(editor)
         editor.send(b"\x11")
         assert editor.wait(timeout=3) == 0
         assert path.read_text(encoding="utf-8") == "ok"
@@ -238,7 +160,7 @@ def test_control_sequence_sanitization():
         assert editor.wait_for("controls.txt")
         assert b"\x1b]52;c;evil" not in editor.output
         assert b"<ESC>]52;c;evil" in editor.output
-        os.kill(editor.proc.pid, signal.SIGTERM)
+        editor.send_signal(15)
         assert editor.wait(timeout=3) == 0
         assert_restored(editor)
     finally:
@@ -265,7 +187,7 @@ def test_save_conflict():
         editor.send(b"\x13")
         assert editor.wait_for("Overwrite?")
         editor.send("y")
-        assert editor.wait_for("saved")
+        wait_saved(editor)
         editor.send(b"\x11")
         assert editor.wait(timeout=3) == 0
         assert path.read_text(encoding="utf-8") == "Xbase"
@@ -296,7 +218,7 @@ def test_save_as_conflict():
         editor.send(b"\r")
         assert editor.wait_for("Overwrite?")
         editor.send("y")
-        assert editor.wait_for("saved")
+        wait_saved(editor)
         editor.send(b"\x11")
         assert editor.wait(timeout=3) == 0
         assert target.read_text(encoding="utf-8") == "new"

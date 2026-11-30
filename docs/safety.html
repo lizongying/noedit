@@ -31,7 +31,7 @@
       <div class="sidebar-group"><p class="sidebar-title">入门</p><a href="getting-started.html">快速开始</a><a href="keybindings.html">快捷键</a></div>
       <div class="sidebar-group"><p class="sidebar-title">进阶</p><a href="safety.html" aria-current="page">安全与限制</a></div>
       <div class="sidebar-group"><p class="sidebar-title">开发</p><a href="architecture.html">项目架构</a><a href="development.html">开发与测试</a></div>
-      <div class="sidebar-footer"><a href="https://github.com/lizongying/noedit/releases/latest">最新版本 v0.1.0 ↗</a><br><a href="https://github.com/lizongying/noedit/issues">报告问题 ↗</a></div>
+      <div class="sidebar-footer"><a href="https://github.com/lizongying/noedit/releases/latest">最新版本 v0.1.1 ↗</a><br><a href="https://github.com/lizongying/noedit/issues">报告问题 ↗</a></div>
     </nav>
 
     <main id="main">
@@ -81,7 +81,10 @@
         <ul>
           <li>符号链接解析到目标后保存目标，不替换链接本身。</li>
           <li>硬链接无法通过 rename 安全保留链接关系，因此保守拒绝并提示另存为。</li>
-          <li>无法安全保留的扩展属性会触发拒绝或另存为提示。</li>
+          <li>Windows 路径统一按 UTF-8 → UTF-16 转换；拒绝 ADS（盘符冒号之外的冒号）、设备与无法安全处理的 reparse point。</li>
+          <li>Windows 硬链接、只读覆盖目标和多链接文件保守拒绝并提示另存为。</li>
+          <li>Windows 无可靠目录 fsync：替换成功后返回 <code>-10</code>，内容已保存、dirty 清除，并显示目录持久化未确认警告。</li>
+          <li>Windows 文件身份使用 File ID、卷序列号、nlink、ChangeTime、大小和内容哈希，外部替换不会被漏报。</li>
         </ul>
         <div class="warning"><strong>注意</strong><p>原子保存降低的是写入中断和半文件风险，并不能替代备份。<code>SIGKILL</code>、磁盘故障和文件系统崩溃仍可能造成数据损失。</p></div>
 
@@ -99,7 +102,7 @@
 
         <h2 id="limits">平台与 Unicode 限制</h2>
         <div class="table-wrap"><table><thead><tr><th>项目</th><th>当前边界</th></tr></thead><tbody>
-          <tr><td>平台</td><td>macOS / Linux；不承诺 Windows 原生控制台。</td></tr>
+          <tr><td>平台</td><td>macOS / Linux / Windows 原生控制台；Windows 发布 amd64。</td></tr>
           <tr><td>坐标</td><td>按 Unicode 码点计算，不是字节列或完整字素簇。</td></tr>
           <tr><td>组合字符</td><td>尽量合并显示；复杂组合序列依赖最佳努力处理。</td></tr>
           <tr><td>Emoji / ZWJ</td><td>复杂字素簇的宽度与光标行为可能因终端而异。</td></tr>

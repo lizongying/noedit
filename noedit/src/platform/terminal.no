@@ -1,4 +1,4 @@
-; POSIX terminal boundary. All platform-specific operations stay in terminal_posix.c.
+; Cross-platform terminal boundary. Platform-specific operations stay in terminal_posix.c or terminal_windows.c.
 #{c}
 _noedit-tty-enter = (fd i64) (rc i64)
 
@@ -13,6 +13,12 @@ _noedit-poll = (fd i64, timeout-ms i64) (rc i64)
 
 #{c}
 _noedit-signal-number = () (signo i64)
+
+#{c}
+_noedit-read-input = (fd i64, out *byte, cap i64) (count i64)
+
+#{c}
+_noedit-platform-id = () (platform i64)
 
 #{c}
 _noedit-wcwidth = (codepoint i64) (width i64)
@@ -67,6 +73,9 @@ _noedit-getenv = (name str, out *byte, cap i64) (length i64)
 
 #{c}
 _noedit-is-regular = (path str) (yes i64)
+
+#{c}
+_noedit-load-file = (path str, out *byte, cap i64) (count i64)
 
 #{c}
 _noedit-default-file-mode = () (mode i64)
@@ -141,9 +150,11 @@ out = (text str) (written i64) {
 }
 
 read-input = (fd i64, cap i64) (text str, count i64) {
-    cap < 1 -> cap = 4096
-    buf []byte = with-len(cap)
-    count = fs.read(fd, buf, cap)
+    count = 0
+    capacity = 4096
+    cap > 0 -> capacity = cap
+    buf []byte = with-len(capacity)
+    count = _noedit-read-input(fd, buf as *byte, capacity)
     count > 0 -> {
         raw = buf[0..count - 1].to-str()
         raw: {
@@ -228,27 +239,26 @@ is-regular = (path str) (yes bool) {
     yes = _noedit-is-regular(path) == 1
 }
 
+is-windows = () (yes bool) {
+    yes = _noedit-platform-id() == 2
+}
+
 load-file = (path str, limit i64) (text str, code i64) {
     code = 0
-    regular = is-regular(path)
-    file-size = stat-field(path, 1)
-    ! regular -> {
-        code = -2
+    capacity = 1
+    limit > 0 -> capacity = limit
+    buf []byte = with-len(capacity)
+    count = _noedit-load-file(path, buf as *byte, capacity)
+    count < 0 -> {
+        code = count
         return
     }
-    file-size > limit -> {
-        code = -3
-        return
-    }
-    result = fs.read-str(path)
-    result: {
+    count == 0 -> return
+    raw = buf[0..count - 1].to-str()
+    raw: {
         ok -> text = it
 
-        err -> code = -4
-
-        nil -> {
-            file-size > 0 -> code = -4
-        }
+        -> code = -5
     }
 }
 

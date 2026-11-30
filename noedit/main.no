@@ -1,11 +1,11 @@
 ; noedit entry point and terminal event loop.
 
-# /noedit/src/editor
-# /noedit/src/platform/terminal
-# /noedit/src/tui/input
-# /noedit/src/util/arith
+# noedit/src/editor
+# noedit/src/platform/terminal
+# noedit/src/tui/input
+# noedit/src/util/arith
 
-VERSION = '0.1.0'
+VERSION = '0.1.1'
 
 env-value = (name str) (value str) {
     raw = os.get-env(name)

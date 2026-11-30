@@ -5,7 +5,7 @@
 
 noedit 是一个基于 Nolang 的现代终端 TUI 编辑器。它对标 micro，采用非模态交互，键盘为主、鼠标为辅，可在本地终端和 SSH 会话中直接运行。
 
-首版支持 macOS/Linux 的 UTF-8 终端，不提供 GUI、内嵌 SSH/SFTP 或内嵌终端。
+支持 macOS、Linux 和 Windows 原生控制台的 UTF-8 终端，不提供 GUI、内嵌 SSH/SFTP 或内嵌终端。
 
 完整文档见 [noedit Docs](https://lizongying.github.io/noedit/)。
 
@@ -22,7 +22,7 @@ noedit 是一个基于 Nolang 的现代终端 TUI 编辑器。它对标 micro，
 
 ## 构建
 
-需要正式 Nolang `v0.4.40` 和 C 编译器（默认 `clang`）。
+需要 Nolang `v0.4.41` 加仓库内的最小 FFI/链接补丁，以及 C 编译器。Linux/Windows 使用 Zig 0.16.0，macOS 使用 clang。先运行 `python3 scripts/bootstrap-nolang.py`（需要 `NOLANG_SRC` 指向官方 v0.4.41 源码的 `src`），或设置 `NO` 指向已打补丁的编译器。
 
 ```sh
 make build
@@ -30,20 +30,21 @@ make build
 sh scripts/dev.sh --help
 ```
 
-正式二进制输出到 `tmp/noedit`。平台差异集中在 `noedit/src/platform/terminal_posix.c`，业务层保持 Nolang 实现。
+正式二进制输出到 `tmp/noedit`（Windows 为 `tmp/noedit.exe`）。平台差异集中在 `noedit/src/platform/terminal_posix.c` 与 `terminal_windows.c`，共享 ABI、UTF-8 和 Unicode 16 宽度表位于 `terminal_common.c`，业务层保持 Nolang 实现。
 
 ## 持续集成与发布
 
-- 推送 `main`、提交 Pull Request 或手动运行时，CI 在 Ubuntu 和 macOS 上执行格式检查、严格 vet、完整测试和基准。
-- 推送 `v*` tag 时，Release 工作流先执行跨平台测试，再构建 Linux/macOS 的 amd64/arm64 二进制，并发布 GitHub Release 与 `checksums-sha256.txt`。
-- 发布构建使用 Linux + Zig 交叉编译和 macOS + clang；tag 版本号会自动注入二进制。
+- CI 在 Ubuntu、macOS 和 Windows 的五个原生目标上执行格式检查、严格 vet、完整测试和基准。
+- Release 先验证 annotated tag、源码版本和 Release 不存在，再复用同一验证工作流，只发布已通过原生测试的五个二进制和校验和。
+- 版本通过 `-ld-VERSION=...` 注入，构建过程不改写 `main.no`；已有 `v0.1.0` tag 与资产保持不变。
 - `docs/` 变更推送到 `main` 后，Pages 工作流会校验页面、资源、内部链接和搜索索引，并自动部署文档站。
 
 本地复现发布构建：
 
 ```sh
-NO=/path/to/no scripts/ci-build-targets.sh dist v0.1.0 \
-  linux/amd64 linux/arm64 darwin/amd64 darwin/arm64
+NO=/path/to/patched-no python3 scripts/build.py --targets \
+  linux/amd64,linux/arm64,darwin/amd64,darwin/arm64,windows/amd64 \
+  --version 0.1.1 --output-dir dist
 ```
 
 ## 文档站
@@ -136,14 +137,14 @@ make vet
 make fmt
 ```
 
-测试包括独立构建的 Nolang 单元测试和使用 Python 标准库 `pty` 的集成测试。PTY 测试覆盖编辑保存、鼠标、括号粘贴、resize、焦点、标签、信号退出、终端恢复、非 TTY、`TERM=dumb`、鼠标关闭、控制字符可视化、保存冲突、另存为覆盖确认和超过 64 MiB 文件的加载确认。
+测试包括独立构建的 Nolang 单元测试和共享 TUI 集成测试。POSIX 使用 `pty`，Windows 使用仅依赖 Python 标准库 `ctypes` 的 ConPTY；测试覆盖编辑保存、鼠标、括号粘贴、resize、焦点、标签、信号退出、终端恢复及平台文件安全语义。
 
 `package.noml` 通过 `compiler.link-libs` 声明平台库名；直接运行裸 `no test`、`no build` 或 `no run` 时，需要把构建出的静态库目录加入链接器搜索路径：
 
 ```sh
 cd noedit
-LIBRARY_PATH=../tmp/build${LIBRARY_PATH:+:$LIBRARY_PATH} \
-  ../tmp/nolang-v0.4.40/bin/no test
+NOLANG_LINK_DIRS=../tmp/build/darwin-arm64${NOLANG_LINK_DIRS:+:$NOLANG_LINK_DIRS} \
+  ../tmp/nolang-v0.4.41/bin/no test
 ```
 
 `scripts/test.sh` 和 `scripts/cc.sh` 会自动处理该路径，日常验收优先使用 `make test`；直接构建也可使用 `no build -cc scripts/cc.sh ...`。
@@ -153,7 +154,9 @@ LIBRARY_PATH=../tmp/build${LIBRARY_PATH:+:$LIBRARY_PATH} \
 - 只加载普通文件；目录、FIFO 和设备文件会被拒绝。
 - 无效 UTF-8 会被拒绝，不会静默替换字符。
 - 默认对超过 64 MiB 的文件显示确认提示，确认后才会加载。
-- 保存使用同目录 `mkstemp`、循环写入、权限保留、文件 `fsync`、二次外部修改检查、原子 `rename` 和父目录 `fsync`。
+- 保存使用同目录临时文件、循环写入、权限保留、文件 `fsync`、二次外部修改检查、原子替换和目录同步。
+- Windows 使用 Wide API 与 UTF-8/UTF-16 转换，拒绝 ADS、硬链接、目录、设备、reparse point 和只读覆盖目标。
+- Windows 无可靠目录 fsync 等价物：内容替换后返回持久化未确认警告，同时正确清除 dirty 状态。
 - 符号链接解析到目标文件后保存，不会把链接本身替换成普通文件。
 - 硬链接和无法安全保留的扩展属性会被保守拒绝，并提示另存为。
 - rename 前失败不会改动原文件；rename 成功但目录同步失败会明确提示“内容已替换，但持久化未确认”。
@@ -161,7 +164,8 @@ LIBRARY_PATH=../tmp/build${LIBRARY_PATH:+:$LIBRARY_PATH} \
 
 ## 平台与 Unicode 限制
 
-- 首版不承诺 Windows 原生控制台。
+- 支持 macOS、Linux 和 Windows 原生控制台；Windows 发布目标为 amd64。
+- Windows 强制终止进程不能保证恢复控制台模式；正常退出和可捕获控制台信号会执行恢复。
 - 光标坐标按 Unicode 码点计算；组合字符尽量合并显示，复杂 ZWJ/emoji 字素簇按最佳努力处理。
 - Tab 默认宽度为 4。
 - 不支持 kitty keyboard protocol、插件、LSP、宏、多光标、分屏或语法高亮引擎。
@@ -183,6 +187,6 @@ noedit/
 ├── src/tui/                 # 输入、键位、鼠标、布局
 ├── src/render/              # 差异渲染与颜色降级
 ├── src/io/files.no          # 安全加载与保存封装
-├── src/platform/            # POSIX C 边界与 Nolang 封装
-└── tests/                   # 单元测试和 PTY 集成测试
+├── src/platform/            # 共享 ABI、Unicode 宽度、POSIX/Windows 后端
+└── tests/                   # 单元测试和 PTY/ConPTY 集成测试
 ```

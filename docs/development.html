@@ -31,7 +31,7 @@
       <div class="sidebar-group"><p class="sidebar-title">入门</p><a href="getting-started.html">快速开始</a><a href="keybindings.html">快捷键</a></div>
       <div class="sidebar-group"><p class="sidebar-title">进阶</p><a href="safety.html">安全与限制</a></div>
       <div class="sidebar-group"><p class="sidebar-title">开发</p><a href="architecture.html">项目架构</a><a href="development.html" aria-current="page">开发与测试</a></div>
-      <div class="sidebar-footer"><a href="https://github.com/lizongying/noedit/releases/latest">最新版本 v0.1.0 ↗</a><br><a href="https://github.com/lizongying/noedit/issues">报告问题 ↗</a></div>
+      <div class="sidebar-footer"><a href="https://github.com/lizongying/noedit/releases/latest">最新版本 v0.1.1 ↗</a><br><a href="https://github.com/lizongying/noedit/issues">报告问题 ↗</a></div>
     </nav>
 
     <main id="main">
@@ -42,12 +42,11 @@
 
         <h2 id="setup">准备工具链</h2>
         <ul>
-          <li>与 <code>noedit/package.noml</code> 的 <code>compiler.version</code> 匹配的 Nolang 工具链。</li>
-          <li>macOS 使用 <code>clang</code>；Linux 本地构建可使用系统 C 编译器。</li>
-          <li>发布交叉编译使用 Zig 0.16.0。</li>
+          <li>Nolang v0.4.41 加 <code>scripts/patches/nolang-v0.4.41-ffi-pointer.patch</code>；补丁修复 FFI 指针、链接搜索目录和 Windows triple。</li>
+          <li>Linux/Windows 使用 Zig 0.16.0；macOS 使用 clang；重建补丁编译器需要 Go 1.27.3 和 LLVM 21。</li>
           <li>PTY 集成测试使用 Python 3 标准库，无第三方 Python 依赖。</li>
         </ul>
-        <p>CI 使用 <code>lizongying/nolang/.github/actions/setup-nolang@v0.4.40</code> 安装 embedded 版本；修改工具链版本时应同步检查工作流和包清单。</p>
+        <p>CI 先用 <code>setup-nolang@v0.4.41</code> 获取匹配源码，再运行 <code>python3 scripts/bootstrap-nolang.py</code> 应用最小补丁，通过 <code>genstdsig</code> 与 <code>go build</code> 跨平台重建。设置 <code>NOLANG_SRC</code> 后可复现同一过程；未修复的官方二进制不能编译本项目合法的 FFI 指针代码。</p>
 
         <h2 id="commands">常用命令</h2>
         <div class="table-wrap"><table><thead><tr><th>命令</th><th>作用</th></tr></thead><tbody>
@@ -65,12 +64,12 @@
         <h2 id="direct-build">直接构建与链接路径</h2>
         <p><code>package.noml</code> 的 <code>compiler.link-libs</code> 只声明平台库名 <code>noedit_platform</code>。直接调用 <code>no test</code>、<code>no build</code> 或 <code>no run</code> 时，需要把构建出的静态库目录加入链接器搜索路径：</p>
         <div class="code-block"><div class="code-label">Shell</div><button class="copy-button" type="button" aria-label="复制代码"><svg class="copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg><span class="copied">已复制</span></button><pre><code>cd noedit
-LIBRARY_PATH=../tmp/build${LIBRARY_PATH:+:$LIBRARY_PATH} \
-  ../tmp/nolang-v0.4.40/bin/no test</code></pre></div>
+NOLANG_LINK_DIRS=../tmp/build/darwin-arm64 \
+  ../tmp/nolang-v0.4.41/bin/no test</code></pre></div>
         <p>日常验收优先使用 <code>make test</code>。<code>scripts/test.sh</code> 与 <code>scripts/cc.sh</code> 会自动处理静态库和链接器路径；直接构建也可使用 <code>no build -cc scripts/cc.sh ...</code>。</p>
 
         <h2 id="c-boundary">C 边界验证</h2>
-        <p><code>noedit/src/platform/terminal_posix.c</code> 是唯一允许直接使用 termios、poll、signal、stat、mkstemp、fsync、rename 和 xattr 的位置。修改后先运行：</p>
+        <p><code>terminal_posix.c</code> 与 <code>terminal_windows.c</code> 是唯一直接访问平台 API 的边界；<code>terminal_common.c</code> 共享 UTF-8、哈希与 Unicode 16 宽度表。修改后先运行：</p>
         <div class="code-block"><div class="code-label">严格编译检查</div><button class="copy-button" type="button" aria-label="复制代码"><svg class="copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg><span class="copied">已复制</span></button><pre><code>clang -std=c11 -Wall -Wextra -Werror \
   -c noedit/src/platform/terminal_posix.c \
   -o tmp/terminal_posix-check.o</code></pre></div>
@@ -81,7 +80,7 @@ LIBRARY_PATH=../tmp/build${LIBRARY_PATH:+:$LIBRARY_PATH} \
         <p><code>noedit/tests/*.no</code> 由 <code>scripts/test.sh</code> 逐个独立构建并运行，覆盖文档模型、历史、输入、布局、鼠标、渲染、保存、搜索与 Unicode。公共断言位于 <code>noedit/testutil/harness.no</code>。</p>
         <p>测试必须更新通过/失败计数，并在失败时以非零退出码结束。新增行为应同时添加能够区分旧行为与新行为的测试。</p>
         <h3>PTY 集成测试</h3>
-        <p><code>noedit/tests/pty/test_tui.py</code> 只使用 Python 标准库，在伪终端中驱动真实二进制，覆盖：</p>
+        <p>POSIX 使用 <code>pty</code>，Windows 使用 Python 标准库 <code>ctypes</code> ConPTY；<code>test_windows.py</code> 覆盖 Unicode 路径、CJK/emoji、功能键、只读属性、硬链接、ADS、外部替换与持久化警告。所有等待有超时，核心能力不静默跳过。</p>
         <ul>
           <li>编辑保存、鼠标、括号粘贴、resize、焦点与标签切换。</li>
           <li>信号退出、终端恢复、非 TTY 和 <code>TERM=dumb</code>。</li>
@@ -94,16 +93,17 @@ python3 noedit/tests/pty/test_tui.py tmp/noedit</code></pre></div>
 
         <h2 id="ci-release">持续集成与发布</h2>
         <div class="grid-2">
-          <div class="card"><h3>CI</h3><p>推送 <code>main</code>、Pull Request 或手动运行时，在 Ubuntu 与 macOS 上执行格式检查、严格 vet、完整测试和基准。</p></div>
-          <div class="card"><h3>Release</h3><p>推送 <code>v*</code> tag 时先完成跨平台测试，再构建四个平台/架构目标并发布 GitHub Release。</p></div>
+          <div class="card"><h3>CI</h3><p>推送 <code>main</code>、Pull Request 或手动运行时，在五个原生目标执行格式检查、严格 vet、完整测试和基准。</p></div>
+          <div class="card"><h3>Release</h3><p>推送 annotated tag 后先校验版本与 Release 不存在，再复用验证工作流；同一已测试二进制经白名单、格式与 SHA-256 校验后发布。</p></div>
         </div>
         <div class="table-wrap"><table><thead><tr><th>构建目标</th><th>工具链</th></tr></thead><tbody>
           <tr><td><code>linux/amd64</code>、<code>linux/arm64</code></td><td>Ubuntu + Zig 0.16.0</td></tr>
           <tr><td><code>darwin/amd64</code>、<code>darwin/arm64</code></td><td>macOS + clang</td></tr>
+          <tr><td><code>windows/amd64</code></td><td>Windows + Zig 0.16.0 + ConPTY</td></tr>
         </tbody></table></div>
-        <p>发布流程校验产物文件名、生成 <code>checksums-sha256.txt</code>，并把 tag 版本号注入二进制。本地复现：</p>
-        <div class="code-block"><div class="code-label">发布构建</div><button class="copy-button" type="button" aria-label="复制代码"><svg class="copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg><span class="copied">已复制</span></button><pre><code>NO=/path/to/no scripts/ci-build-targets.sh dist v0.1.0 \
-  linux/amd64 linux/arm64 darwin/amd64 darwin/arm64</code></pre></div>
+        <p>发布流程校验产物文件名、magic bytes 与 SHA-256，并通过 <code>-ld-VERSION</code> 注入版本。本地复现：</p>
+        <div class="code-block"><div class="code-label">发布构建</div><button class="copy-button" type="button" aria-label="复制代码"><svg class="copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg><span class="copied">已复制</span></button><pre><code>python3 scripts/build.py --targets linux/amd64,linux/arm64,darwin/amd64,darwin/arm64,windows/amd64 \
+  --version 0.1.1 --output-dir dist</code></pre></div>
 
         <h2 id="docs">文档站开发</h2>
         <p><code>docs/</code> 是零外部依赖的静态站点，使用相对路径，可同时在本地根路径和 GitHub Pages 项目路径 <code>/noedit/</code> 下工作。</p>

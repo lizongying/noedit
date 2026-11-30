@@ -1,6 +1,6 @@
 ; Incremental terminal input decoder.
 
-# /noedit/src/util/arith
+# noedit/src/util/arith
 
 EVENT-KEY = 1
 EVENT-PASTE = 2

@@ -31,7 +31,7 @@
       <div class="sidebar-group"><p class="sidebar-title">入门</p><a href="getting-started.html" aria-current="page">快速开始</a><a href="keybindings.html">快捷键</a></div>
       <div class="sidebar-group"><p class="sidebar-title">进阶</p><a href="safety.html">安全与限制</a></div>
       <div class="sidebar-group"><p class="sidebar-title">开发</p><a href="architecture.html">项目架构</a><a href="development.html">开发与测试</a></div>
-      <div class="sidebar-footer"><a href="https://github.com/lizongying/noedit/releases/latest">最新版本 v0.1.0 ↗</a><br><a href="https://github.com/lizongying/noedit/issues">报告问题 ↗</a></div>
+      <div class="sidebar-footer"><a href="https://github.com/lizongying/noedit/releases/latest">最新版本 v0.1.1 ↗</a><br><a href="https://github.com/lizongying/noedit/issues">报告问题 ↗</a></div>
     </nav>
 
     <main id="main">
@@ -39,27 +39,31 @@
         <p class="eyebrow">入门 · 约 5 分钟</p>
         <h1>快速开始</h1>
         <p class="lead">noedit 是一个基于 Nolang 的现代非模态终端编辑器。它在本地终端或 SSH 会话中直接运行，不需要 GUI，也不提供内嵌 SSH、SFTP 或终端。</p>
-        <p><span class="badge"><span class="badge-dot"></span>当前版本 v0.1.0</span></p>
+        <p><span class="badge"><span class="badge-dot"></span>当前版本 v0.1.1</span></p>
 
         <h2 id="requirements">环境要求</h2>
         <div class="grid-2">
-          <div class="card"><h3>运行</h3><p>macOS 或 Linux、支持 ANSI 转义序列的现代终端，以及有效的 <code>TERM</code> 环境变量。</p></div>
-          <div class="card"><h3>源码构建</h3><p>Nolang 工具链与 C 编译器。CI 当前使用 Nolang v0.4.40，Linux 交叉构建使用 Zig 0.16.0。</p></div>
+          <div class="card"><h3>运行</h3><p>macOS、Linux 或 Windows、支持 ANSI/VT 转义序列的现代终端，以及有效的 <code>TERM</code> 环境变量。</p></div>
+          <div class="card"><h3>源码构建</h3><p>Nolang v0.4.41 加仓库最小补丁与 C 编译器。CI 使用 Zig 0.16.0（Linux/Windows）或 clang（macOS）。</p></div>
         </div>
-        <div class="note"><strong>提示</strong><p>源码构建前请检查 <code>noedit/package.noml</code> 中的 <code>compiler.version</code>。Windows 原生控制台暂不在支持范围内。</p></div>
+        <div class="note"><strong>提示</strong><p>源码构建前请检查 <code>noedit/package.noml</code> 中的 <code>compiler.version</code>，并按<a href="development.html#setup">开发文档</a>应用 v0.4.41 补丁。Windows 支持现代 Windows Terminal 与 ConPTY。</p></div>
 
         <h2 id="install">安装与运行</h2>
         <h3>方式一：下载二进制</h3>
         <p>从 <a href="https://github.com/lizongying/noedit/releases/latest">GitHub Releases</a> 下载与系统及架构匹配的文件：</p>
         <div class="table-wrap"><table><thead><tr><th>文件</th><th>适用平台</th></tr></thead><tbody>
-          <tr><td><code>noedit-darwin-arm64-v0.1.0</code></td><td>Apple Silicon macOS</td></tr>
-          <tr><td><code>noedit-darwin-amd64-v0.1.0</code></td><td>Intel macOS</td></tr>
-          <tr><td><code>noedit-linux-arm64-v0.1.0</code></td><td>ARM64 Linux</td></tr>
-          <tr><td><code>noedit-linux-amd64-v0.1.0</code></td><td>x86-64 Linux</td></tr>
+          <tr><td><code>noedit-darwin-arm64-v0.1.1</code></td><td>Apple Silicon macOS</td></tr>
+          <tr><td><code>noedit-darwin-amd64-v0.1.1</code></td><td>Intel macOS</td></tr>
+          <tr><td><code>noedit-linux-arm64-v0.1.1</code></td><td>ARM64 Linux</td></tr>
+          <tr><td><code>noedit-linux-amd64-v0.1.1</code></td><td>x86-64 Linux</td></tr>
+          <tr><td><code>noedit-windows-amd64-v0.1.1.exe</code></td><td>x86-64 Windows 10/11 与 Windows Terminal</td></tr>
         </tbody></table></div>
-        <div class="code-block"><div class="code-label">Shell</div><button class="copy-button" type="button" aria-label="复制代码"><svg class="copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg><span class="copied">已复制</span></button><pre><code>chmod +x noedit-&lt;platform&gt;-&lt;arch&gt;-v0.1.0
-./noedit-&lt;platform&gt;-&lt;arch&gt;-v0.1.0 --version
-./noedit-&lt;platform&gt;-&lt;arch&gt;-v0.1.0 README.md</code></pre></div>
+        <div class="code-block"><div class="code-label">Shell</div><button class="copy-button" type="button" aria-label="复制代码"><svg class="copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg><span class="copied">已复制</span></button><pre><code>chmod +x noedit-&lt;platform&gt;-&lt;arch&gt;-v0.1.1
+./noedit-&lt;platform&gt;-&lt;arch&gt;-v0.1.1 --version
+./noedit-&lt;platform&gt;-&lt;arch&gt;-v0.1.1 README.md</code></pre></div>
+        <p>Windows PowerShell：</p>
+        <div class="code-block"><div class="code-label">PowerShell</div><pre><code>.\noedit-windows-amd64-v0.1.1.exe --version
+.\noedit-windows-amd64-v0.1.1.exe README.md</code></pre></div>
         <p>发布页同时提供 <code>checksums-sha256.txt</code>。Linux 可使用 <code>sha256sum -c checksums-sha256.txt</code> 校验下载文件。</p>
 
         <h3>方式二：从源码构建</h3>
@@ -69,7 +73,7 @@ make build
 
 <span class="code-comment"># 二进制输出到 tmp/noedit</span>
 ./tmp/noedit</code></pre></div>
-        <p>构建脚本会先编译 POSIX C 边界，再使用 Nolang 构建应用。正式二进制位于 <code>tmp/noedit</code>；也可以运行 <code>sh scripts/dev.sh README.md</code> 直接构建并启动。</p>
+        <p>构建脚本会先编译共享 C 层与对应平台后端，再使用 Nolang 构建应用。正式二进制位于 <code>tmp/noedit</code>（Windows 为 <code>tmp/noedit.exe</code>）；也可以运行 <code>sh scripts/dev.sh README.md</code> 直接构建并启动。</p>
 
         <h2 id="cli">命令行参数</h2>
         <div class="code-block"><div class="code-label">用法</div><button class="copy-button" type="button" aria-label="复制代码"><svg class="copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg><span class="copied">已复制</span></button><pre><code>noedit [--mouse=auto|on|off] [file ...]
@@ -102,7 +106,7 @@ noedit --version</code></pre></div>
         <h3>提示 interactive editing requires a TTY</h3><p>stdin 和 stdout 必须都是 TTY。不要通过普通管道传输交互界面；在本地终端直接启动，或为 SSH 使用 <code>-t</code>。</p>
         <h3>鼠标拖动与终端原生选择冲突</h3><p>很多终端用 <code>Shift</code> 临时绕过应用鼠标模式。若仍冲突，使用 <code>./tmp/noedit --mouse=off</code>，所有编辑功能都有键盘路径。</p>
         <h3>退出后终端状态异常</h3><p>先尝试 <code>reset</code> 或 <code>stty sane</code>。<code>SIGKILL</code> 无法捕获，因此不能保证恢复；正常退出和可捕获信号会执行终端恢复。</p>
-        <h3>编译或链接找不到 noedit_platform</h3><p>优先使用 <code>make build</code> 或 <code>scripts/dev.sh</code>。直接运行 <code>no</code> 命令时，需要将 <code>tmp/build</code> 加入 <code>LIBRARY_PATH</code>，详见<a href="development.html#direct-build">直接构建</a>。</p>
+        <h3>编译或链接找不到 noedit_platform</h3><p>优先使用 <code>make build</code> 或 <code>scripts/dev.sh</code>。直接运行 <code>no</code> 命令时，需要将 <code>tmp/build</code> 加入 <code>NOLANG_LINK_DIRS</code>，详见<a href="development.html#direct-build">直接构建</a>。</p>
 
         <nav class="page-nav" aria-label="翻页"><a href="index.html"><span>上一页</span>文档首页</a><a href="keybindings.html"><span>下一页</span>快捷键</a></nav>
       </article>

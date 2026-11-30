@@ -1,0 +1,314 @@
+diff --git a/src/build/builder.go b/src/build/builder.go
+index 4442f03a..5af24337 100644
+--- a/src/build/builder.go
++++ b/src/build/builder.go
+@@ -71,12 +71,17 @@ func DetectTarget() string {
+ // --target 仍用 "apple-darwin" 會報
+ // "unable to parse target query 'aarch64-apple-darwin': UnknownOperatingSystem"
+ // —— zig 的 OS 名是 "macos" 而非 LLVM 的 "darwin"。clang 原生接受 apple-darwin，
+-// 不走此轉換。非 Apple 目標原樣返回（冪等）。
++// 不走此轉換。Windows 的 w64 vendor 別名正規化為 <arch>-windows-gnu；
++// 其他非 Apple 目標原樣返回（冪等）。
+ func zigTargetTriple(t string) string {
+ 	if t == "" {
+ 		return t
+ 	}
+ 	parts := strings.Split(t, "-")
++	if len(parts) >= 4 && parts[1] == "w64" && parts[2] == "windows" {
++		parts = append([]string{parts[0], "windows"}, parts[3:]...)
++		t = strings.Join(parts, "-")
++	}
+ 	if len(parts) < 2 {
+ 		return t
+ 	}
+@@ -918,6 +923,20 @@ func vprintf(sink *bytes.Buffer, format string, args ...any) {
+ // 的 IR 解析器會自動把型別化指標升級為 opaque `ptr`（opt/llc 靜默接受、無 warning），
+ // 故該 toOpaquePointers 重寫層是死代碼，已於 2026-10-09 刪除——不要再加回來。
+ 
++// linkSearchFlags exposes explicit native library search directories without
++// requiring a platform-specific compiler wrapper. Paths use the host path-list
++// separator, so Windows drive letters and directories containing spaces remain
++// individual arguments.
++func linkSearchFlags() []string {
++	var flags []string
++	for _, dir := range filepath.SplitList(os.Getenv("NOLANG_LINK_DIRS")) {
++		if dir = strings.TrimSpace(dir); dir != "" {
++			flags = append(flags, "-L"+dir)
++		}
++	}
++	return flags
++}
++
+ // buildLLVMInternal writes LLVM IR and compiles it to an executable.
+ // Default (non-verbose): a single clang/zig cc process compiles the .ll
+ // directly — opt + llc + link all happen inside clang (one spawn, minimal
+@@ -1196,6 +1215,7 @@ func buildLLVMInternal(code string, fileName string, outPath string, cc string,
+ 		for _, lib := range linkLibs {
+ 			clangArgs = append(clangArgs, "-l"+lib)
+ 		}
++		clangArgs = append(clangArgs, linkSearchFlags()...)
+ 		// Windows 平台需要連結 ws2_32（Winsock，供 net-* 內建使用）。
+ 		if isWindowsTarget {
+ 			clangArgs = append(clangArgs, "-lws2_32")
+diff --git a/src/build/builder_test.go b/src/build/builder_test.go
+index cb12b2ef..cc1b69ff 100644
+--- a/src/build/builder_test.go
++++ b/src/build/builder_test.go
+@@ -31,6 +31,19 @@ func toolAvailable(name string) bool {
+ 	return true
+ }
+ 
++func TestLinkSearchFlagsUsesPlatformPathList(t *testing.T) {
++	first := filepath.Join(t.TempDir(), "lib one")
++	second := filepath.Join(t.TempDir(), "lib two")
++	value := strings.Join([]string{"", first, "", second, ""}, string(os.PathListSeparator))
++	t.Setenv("NOLANG_LINK_DIRS", value)
++
++	want := []string{"-L" + first, "-L" + second}
++	got := linkSearchFlags()
++	if strings.Join(got, "\x00") != strings.Join(want, "\x00") {
++		t.Fatalf("linkSearchFlags() = %q, want %q", got, want)
++	}
++}
++
+ // TestBuildLLVMInternalWasiMissingSysroot 驗證：當 target 為 wasm32-wasi 且
+ // $WASI_SYSROOT 未設定時，buildLLVMInternal 應回傳包含安裝提示的清晰錯誤訊息。
+ //
+@@ -85,10 +98,10 @@ entry:
+ 
+ 	// 驗證安裝提示涵蓋 macOS / Ubuntu / 原始碼建構三種路徑。
+ 	wantSubstrings := []string{
+-		"brew install wasi-libc",       // macOS
+-		"wasi-sdk",                    // Ubuntu
+-		"WASI_SYSROOT",                // 環境變數提示
+-		"git clone",                   // 原始碼建構
++		"brew install wasi-libc", // macOS
++		"wasi-sdk",               // Ubuntu
++		"WASI_SYSROOT",           // 環境變數提示
++		"git clone",              // 原始碼建構
+ 	}
+ 	for _, s := range wantSubstrings {
+ 		if !strings.Contains(err.Error(), s) {
+@@ -153,6 +166,9 @@ func TestZigTargetTriple(t *testing.T) {
+ 		{"wasm32-wasi", "wasm32-wasi"},
+ 		{"wasm32-unknown-wasi", "wasm32-unknown-wasi"},
+ 		{"x86_64-linux-gnu", "x86_64-linux-gnu"},
++		{"x86_64-w64-windows-gnu", "x86_64-windows-gnu"},
++		{"aarch64-w64-windows-gnu", "aarch64-windows-gnu"},
++		{"x86_64-windows-gnu", "x86_64-windows-gnu"},
+ 		{"", ""},
+ 	}
+ 	for _, c := range cases {
+diff --git a/src/mir/codegen.go b/src/mir/codegen.go
+index 7df6091a..7bc904ec 100644
+--- a/src/mir/codegen.go
++++ b/src/mir/codegen.go
+@@ -1280,18 +1280,13 @@ func (c *codegen) llvmTypeOf(t *Type) string {
+ 		}
+ 		return "[0 x i64]"
+ 	case KindPtr:
+-		// View type `&T`: a borrow is represented as a POINTER to the borrowed
+-		// value's LLVM type — `&json` -> `%json*`, `&[]i64` -> `%vec*`,
+-		// `&str` -> `%str-long*`, `&i64` -> `i64*`. Because aggregates are
+-		// already passed as `T*` in the MIR call ABI, a view can be handed
+-		// straight to a method as its `self` receiver with no conversion.
+-		//
+-		// NOTE: views never reach this case (see the `&` early return above);
+-		// this stays for any future KindPtr that is not spelled `&T`.
+-		if ty.IsViewRaw(t.Raw) {
+-			return c.viewPtrType(t)
+-		}
+-		return "i8*"
++		// Views (`&T`) are handled by the early return above and keep their
++		// typed LLVM pointer. FFI pointers (`*byte`, `**byte`, ...) are opaque
++		// handles stored as machine words, matching channels and the legacy FFI
++		// ABI. The extern-call boundary performs inttoptr/ptrtoint; keeping the
++		// Nolang slot as i64 also makes pointer returns and **byte write-back
++		// consistent instead of storing i64 into an i8* alloca.
++		return "i64"
+ 	case KindFunc:
+ 		// A function-pointer type renders to the by-reference LLVM signature:
+ 		// every parameter and result is passed as a pointer (matching Nolang's
+@@ -7326,6 +7321,20 @@ func (c *codegen) emitCast(inst *Inst) error {
+ 	dstLT, _ := c.ptype(inst.Dst)
+ 	slot := c.valSlot[inst.Dst]
+ 	srcT, srcV := c.loadVal(inst.Args[0])
++	if srcT == "%str-long" || srcT == "%vec" {
++		if dstLT != "i64" {
++			return c.failAbort(inst, codegenTraceID, "container-to-pointer cast destination is %s, want machine word", dstLT)
++		}
++		dp := c.dataPtrOf(inst.Args[0])
++		if dp == "" {
++			return c.failAbort(inst, codegenTraceID, "container-to-pointer cast has no backing data")
++		}
++		c.loadSeq++
++		addr := fmt.Sprintf("%%castp.%d", c.loadSeq)
++		fmt.Fprintf(c.sb, "  %s = ptrtoint i8* %s to i64\n", addr, dp)
++		fmt.Fprintf(c.sb, "  store i64 %s, i64* %s\n", addr, slot)
++		return nil
++	}
+ 	if srcT == dstLT {
+ 		v := c.coerceInt(srcV, srcT, dstLT)
+ 		fmt.Fprintf(c.sb, "  store %s %s, %s* %s\n", dstLT, v, dstLT, slot)
+diff --git a/src/mir/hir2mir.go b/src/mir/hir2mir.go
+index 14e470d1..7dc53aeb 100644
+--- a/src/mir/hir2mir.go
++++ b/src/mir/hir2mir.go
+@@ -3395,10 +3395,9 @@ func intBitsOfRaw(raw string) int {
+ // extra parameters. Otherwise "" (the caller then falls back to its previous
+ // behaviour and never silently narrows without a method).
+ //
+-// This is the "assignment target type is known ⇒ look up to-T" rule. The
+-// language has no cast syntax that hir2mir can lower (KCast is only read by
+-// typeOfNode), so every conversion has to exist as a METHOD. Two registries
+-// are consulted, in this order:
++// This is the "assignment target type is known ⇒ look up to-T" rule. Numeric
++// conversions have to exist as a METHOD; KCast is reserved for FFI pointer
++// casts. Two registries are consulted, in this order:
+ //
+ //  1. l.funcNames — real, user-visible Nolang methods (a user-defined
+ //     `u16.to-i64`, or any non-`#{buildin}` std method). Their signature is
+@@ -10131,6 +10130,24 @@ func (l *lowerer) lowerExpr(id int32) ValueID {
+ 	case hir.KCond:
+ 		// ternary: `c ? a : b`
+ 		return l.lowerCond(id)
++	case hir.KCast:
++		// FFI pointer casts borrow an address without transferring ownership of
++		// the source container. OpCast carries the declared pointer type; codegen
++		// materializes str/[]byte backing storage as a machine-word address.
++		raw := l.pkg.Type(n.Type)
++		if raw == "" {
++			raw = l.pkg.InferredType(n.Id)
++		}
++		typ := l.b.Type(raw)
++		if typ == NoType || typ == l.voidType {
++			l.unsupported(l.curFuncName(), "cast", "pointer cast has no target type")
++			return NoVal
++		}
++		src := l.lowerExpr(n.First)
++		if src == NoVal {
++			return NoVal
++		}
++		return l.b.Emit(OpCast, typ, []ValueID{src}, "")
+ 	case hir.KIndex:
+ 		// array/slice element read: a[i]
+ 		var arrID, idxID int32
+diff --git a/src/mir/ffi_pointer_cast_test.go b/src/mir/ffi_pointer_cast_test.go
+new file mode 100644
+index 00000000..d3998686
+--- /dev/null
++++ b/src/mir/ffi_pointer_cast_test.go
+@@ -0,0 +1,113 @@
++package mir
++
++import (
++	"strings"
++	"testing"
++)
++
++// FFI pointer casts are valid Nolang syntax and must borrow the backing storage
++// of a str/[]byte. A missing cast lowering used to feed value 0 (NoVal) to the
++// extern call, which either failed codegen or silently passed a null pointer.
++func TestFFIPointerCastBorrowsContainerData(t *testing.T) {
++	src := `#{c}
++_noedit-fill = (out *byte, cap i64) (count i64)
++
++fill = (cap i64) (count i64) {
++  buf []byte = with-len(cap)
++  text str = 'abc'
++  count = _noedit-fill(buf as *byte, cap)
++  count = _noedit-fill(text as *byte, 3)
++  print(buf.len())
++  print(text.len())
++  return
++}
++
++main = () () {
++  fill(4)
++  return
++}
++`
++	mod := lowerSourceForTest(t, src)
++	var casts, calls int
++	for i := range mod.Insts {
++		inst := &mod.Insts[i]
++		if inst.Op == OpCast {
++			casts++
++			dt := mod.Type(inst.Type)
++			if dt == nil || dt.Kind != KindPtr {
++				t.Fatalf("cast destination = %v, want FFI pointer type", dt)
++			}
++			if len(inst.Args) != 1 || inst.Args[0] <= NoVal {
++				t.Fatalf("cast has invalid source operand: %+v", inst)
++			}
++		}
++		if inst.Op == OpCall && strings.Contains(inst.Sym, "noedit-fill") {
++			calls++
++			for _, arg := range inst.Args {
++				if arg <= NoVal {
++					t.Fatalf("FFI call contains NoVal operand: %+v", inst)
++				}
++			}
++		}
++	}
++	if casts != 2 {
++		t.Fatalf("lowered %d pointer casts, want 2", casts)
++	}
++	if calls != 2 {
++		t.Fatalf("lowered %d FFI calls, want 2", calls)
++	}
++
++	ir, err := mod.EmitLLVM()
++	if err != nil {
++		t.Fatalf("EmitLLVM failed: %v\n%s", err, mod.String())
++	}
++	for _, want := range []string{
++		"declare i64 @noedit_fill(i8*, i64)",
++		"getelementptr inbounds %vec, %vec*",
++		"load i64, i64*",
++		"inttoptr i64",
++		"ptrtoint i8*",
++	} {
++		if !strings.Contains(ir, want) {
++			t.Errorf("IR missing %q", want)
++		}
++	}
++}
++
++// FFI pointer values use the same machine-word storage as other opaque handles.
++// The C boundary performs inttoptr/ptrtoint; pointer returns and **byte output
++// parameters must never store an i64 into an i8* slot.
++func TestFFIPointerValueUsesMachineWordStorage(t *testing.T) {
++	src := `#{c}
++_noedit-identity = (out **byte) (value *byte)
++
++identity = () (p *byte) {
++  p = _noedit-identity(p)
++  return
++}
++
++main = () () {
++  p = identity()
++  return
++}
++`
++	mod := lowerSourceForTest(t, src)
++	ir, err := mod.EmitLLVM()
++	if err != nil {
++		t.Fatalf("EmitLLVM failed: %v\n%s", err, mod.String())
++	}
++	for _, want := range []string{
++		"declare i8* @noedit_identity(i8**)",
++		"alloca i8*",
++		"store i8*",
++		"ptrtoint i8*",
++		"store i64",
++	} {
++		if !strings.Contains(ir, want) {
++			t.Errorf("IR missing %q", want)
++		}
++	}
++	if strings.Contains(ir, "i8** %extpp.") && !strings.Contains(ir, "store i64 %extpi.") {
++		t.Error("pointer output was not written back to Nolang machine-word storage")
++	}
++}

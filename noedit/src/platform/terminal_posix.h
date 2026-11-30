@@ -1,33 +1,6 @@
 #ifndef NOEDIT_TERMINAL_POSIX_H
 #define NOEDIT_TERMINAL_POSIX_H
 
-#include <stdint.h>
-
-int64_t noedit_tty_enter(int fd);
-void noedit_tty_leave(int fd);
-int64_t noedit_tty_size(int fd);
-int64_t noedit_poll(int fd, int timeout_ms);
-int64_t noedit_signal_number(void);
-int64_t noedit_wcwidth(int32_t codepoint);
-int64_t noedit_sync_dir(const char *path);
-int64_t noedit_temp_create(const char *dir, const char *prefix, char *out, int64_t cap);
-int64_t noedit_getpid(void);
-int64_t noedit_monotonic_ms(void);
-int64_t noedit_write_all(int fd, const char *data, int64_t length);
-int64_t noedit_strlen(const char *text);
-int64_t noedit_isatty(int fd);
-int64_t noedit_utf8_valid(const char *text, int64_t length);
-int64_t noedit_fsync(int fd);
-int64_t noedit_fchmod(int fd, int64_t mode);
-int64_t noedit_chmod(const char *path, int64_t mode);
-int64_t noedit_unlink(const char *path);
-int64_t noedit_stat_field(const char *path, int64_t field);
-int64_t noedit_hash_bytes(const char *text, int64_t length);
-int64_t noedit_hash_file(const char *path);
-int64_t noedit_getenv(const char *name, char *out, int64_t cap);
-int64_t noedit_is_regular(const char *path);
-int64_t noedit_load_file(const char *path, char *out, int64_t cap);
-int64_t noedit_default_file_mode(void);
-int64_t noedit_save_atomic(const char *path, const char *data, int64_t length, int64_t default_mode);
+#include "terminal_platform.h"
 
 #endif

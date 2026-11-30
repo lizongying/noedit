@@ -2,11 +2,11 @@
 #define _DARWIN_C_SOURCE
 #define _DEFAULT_SOURCE
 #include "terminal_posix.h"
+#include "terminal_common.h"
 
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
-#include <locale.h>
 #include <poll.h>
 #include <signal.h>
 #include <stdio.h>
@@ -17,7 +17,6 @@
 #include <time.h>
 #include <termios.h>
 #include <unistd.h>
-#include <wchar.h>
 #include <sys/xattr.h>
 #if defined(__APPLE__)
 #include <mach/mach_time.h>
@@ -48,10 +47,10 @@ static int install_signals(void) {
     return 0;
 }
 
-int64_t noedit_tty_enter(int fd) {
+int64_t noedit_tty_enter(int64_t fd) {
     if (termios_saved && terminal_fd == fd) return 0;
     if (termios_saved) noedit_tty_leave(terminal_fd);
-    if (tcgetattr(fd, &saved_termios) != 0) return -1;
+    if (tcgetattr((int)fd, &saved_termios) != 0) return -1;
 
     struct termios raw = saved_termios;
     raw.c_iflag &= ~(IGNBRK | BRKINT | PARMRK | ISTRIP | INLCR | IGNCR | ICRNL | IXON);
@@ -61,9 +60,9 @@ int64_t noedit_tty_enter(int fd) {
     raw.c_cflag |= CS8;
     raw.c_cc[VMIN] = 1;
     raw.c_cc[VTIME] = 0;
-    if (tcsetattr(fd, TCSAFLUSH, &raw) != 0) return -1;
+    if (tcsetattr((int)fd, TCSAFLUSH, &raw) != 0) return -1;
 
-    terminal_fd = fd;
+    terminal_fd = (int)fd;
     termios_saved = 1;
     pending_signal = 0;
     if (install_signals() != 0) {
@@ -74,7 +73,7 @@ int64_t noedit_tty_enter(int fd) {
     return 0;
 }
 
-void noedit_tty_leave(int fd) {
+void noedit_tty_leave(int64_t fd) {
     if (termios_saved && (fd < 0 || terminal_fd == fd)) {
         tcsetattr(terminal_fd, TCSAFLUSH, &saved_termios);
         termios_saved = 0;
@@ -82,21 +81,21 @@ void noedit_tty_leave(int fd) {
     }
 }
 
-int64_t noedit_tty_size(int fd) {
+int64_t noedit_tty_size(int64_t fd) {
     struct winsize ws;
     memset(&ws, 0, sizeof(ws));
-    if (ioctl(fd, TIOCGWINSZ, &ws) != 0 || ws.ws_row == 0 || ws.ws_col == 0) {
+    if (ioctl((int)fd, TIOCGWINSZ, &ws) != 0 || ws.ws_row == 0 || ws.ws_col == 0) {
         return (24 << 16) | 80;
     }
     return ((int64_t)ws.ws_row << 16) | ws.ws_col;
 }
 
-int64_t noedit_poll(int fd, int timeout_ms) {
+int64_t noedit_poll(int64_t fd, int64_t timeout_ms) {
     struct pollfd pfd;
-    pfd.fd = fd;
+    pfd.fd = (int)fd;
     pfd.events = POLLIN;
     pfd.revents = 0;
-    int rc = poll(&pfd, 1, timeout_ms);
+    int rc = poll(&pfd, 1, (int)timeout_ms);
     if (rc < 0) {
         if (errno == EINTR && pending_signal != 0) return -pending_signal;
         return -1;
@@ -114,14 +113,13 @@ int64_t noedit_signal_number(void) {
     return pending_signal;
 }
 
-int64_t noedit_wcwidth(int32_t codepoint) {
-    static int locale_ready = 0;
-    if (!locale_ready) {
-        setlocale(LC_CTYPE, "");
-        locale_ready = 1;
-    }
-    int width = wcwidth((wchar_t)codepoint);
-    return width < 0 ? 1 : width;
+int64_t noedit_read_input(int64_t fd, char *out, int64_t cap) {
+    if (cap <= 0) return 0;
+    ssize_t count;
+    do {
+        count = read((int)fd, out, (size_t)cap);
+    } while (count < 0 && errno == EINTR);
+    return count < 0 ? -1 : (int64_t)count;
 }
 
 int64_t noedit_sync_dir(const char *path) {
@@ -162,10 +160,10 @@ int64_t noedit_monotonic_ms(void) {
     return (int64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
 }
 
-int64_t noedit_write_all(int fd, const char *data, int64_t length) {
+int64_t noedit_write_all(int64_t fd, const char *data, int64_t length) {
     int64_t offset = 0;
     while (offset < length) {
-        ssize_t n = write(fd, data + offset, (size_t)(length - offset));
+        ssize_t n = write((int)fd, data + offset, (size_t)(length - offset));
         if (n < 0) {
             if (errno == EINTR) continue;
             return -1;
@@ -176,44 +174,16 @@ int64_t noedit_write_all(int fd, const char *data, int64_t length) {
     return offset;
 }
 
-int64_t noedit_strlen(const char *text) {
-    return (int64_t)strlen(text);
+int64_t noedit_isatty(int64_t fd) {
+    return isatty((int)fd) ? 1 : 0;
 }
 
-int64_t noedit_isatty(int fd) {
-    return isatty(fd) ? 1 : 0;
+int64_t noedit_fsync(int64_t fd) {
+    return fsync((int)fd);
 }
 
-int64_t noedit_utf8_valid(const char *text, int64_t length) {
-    const unsigned char *s = (const unsigned char *)text;
-    int64_t i = 0;
-    while (i < length) {
-        unsigned char c = s[i++];
-        if (c < 0x80) continue;
-        int need;
-        uint32_t cp;
-        uint32_t min;
-        if (c >= 0xc2 && c <= 0xdf) { need = 1; cp = c & 0x1f; min = 0x80; }
-        else if (c >= 0xe0 && c <= 0xef) { need = 2; cp = c & 0x0f; min = 0x800; }
-        else if (c >= 0xf0 && c <= 0xf4) { need = 3; cp = c & 0x07; min = 0x10000; }
-        else return 0;
-        if (i + need > length) return 0;
-        for (int j = 0; j < need; j++) {
-            unsigned char d = s[i++];
-            if ((d & 0xc0) != 0x80) return 0;
-            cp = (cp << 6) | (d & 0x3f);
-        }
-        if (cp < min || cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff)) return 0;
-    }
-    return 1;
-}
-
-int64_t noedit_fsync(int fd) {
-    return fsync(fd);
-}
-
-int64_t noedit_fchmod(int fd, int64_t mode) {
-    return fchmod(fd, (mode_t)(mode & 07777));
+int64_t noedit_fchmod(int64_t fd, int64_t mode) {
+    return fchmod((int)fd, (mode_t)(mode & 07777));
 }
 
 int64_t noedit_chmod(const char *path, int64_t mode) {
@@ -248,16 +218,6 @@ int64_t noedit_stat_field(const char *path, int64_t field) {
         case 10: return (int64_t)st.st_gid;
         default: return -1;
     }
-}
-
-int64_t noedit_hash_bytes(const char *text, int64_t length) {
-    uint64_t hash = UINT64_C(1469598103934665603);
-    const unsigned char *s = (const unsigned char *)text;
-    for (int64_t i = 0; i < length; i++) {
-        hash ^= s[i];
-        hash *= UINT64_C(1099511628211);
-    }
-    return (int64_t)(hash & UINT64_C(0x7fffffffffffffff));
 }
 
 int64_t noedit_hash_file(const char *path) {
@@ -348,6 +308,10 @@ int64_t noedit_default_file_mode(void) {
     mode_t mask = umask(0);
     umask(mask);
     return (int64_t)(0666 & ~mask);
+}
+
+int64_t noedit_platform_id(void) {
+    return NOEDIT_PLATFORM_POSIX;
 }
 
 static int noedit_parent_dir(const char *path, char *out, size_t cap) {

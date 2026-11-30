@@ -1,6 +1,6 @@
 ; Default non-modal key bindings.
 
-# /noedit/src/tui/input
+# noedit/src/tui/input
 
 CMD-NONE = 0
 CMD-INSERT = 1

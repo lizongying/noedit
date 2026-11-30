@@ -1,8 +1,8 @@
-# /noedit/src/model/buffer _
-# /noedit/src/render/renderer
-# /noedit/src/tui/layout _
-# /noedit/src/util/arith
-# /noedit/testutil/harness
+# noedit/src/model/buffer _
+# noedit/src/render/renderer
+# noedit/src/tui/layout _
+# noedit/src/util/arith
+# noedit/testutil/harness
 
 esc = renderer.escape()
 doc buffer

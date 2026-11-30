@@ -1,6 +1,6 @@
 ; Minimal assertion harness shared by standalone Nolang tests.
 
-# /noedit/src/util/arith
+# noedit/src/util/arith
 
 FAILURES = 0
 

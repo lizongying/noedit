@@ -1,5 +1,5 @@
-# /noedit/src/tui/mouse
-# /noedit/testutil/harness
+# noedit/src/tui/mouse
+# noedit/testutil/harness
 
 state mouse.mouse-state
 state.new()

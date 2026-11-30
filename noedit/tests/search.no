@@ -1,5 +1,5 @@
-# /noedit/src/model/buffer _
-# /noedit/testutil/harness
+# noedit/src/model/buffer _
+# noedit/testutil/harness
 
 doc buffer
 doc.load-text('One two one TWO')
