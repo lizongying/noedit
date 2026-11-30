@@ -80,15 +80,15 @@ ResizePseudoConsole = _bind("ResizePseudoConsole", [HANDLE, COORD], ctypes.HRESU
 ClosePseudoConsole = _bind("ClosePseudoConsole", [HANDLE], None)
 InitializeProcThreadAttributeList = _bind(
     "InitializeProcThreadAttributeList",
-    [ctypes.POINTER(SIZE_T), DWORD, DWORD, ctypes.POINTER(SIZE_T)],
+    [ctypes.c_void_p, DWORD, DWORD, ctypes.POINTER(SIZE_T)],
     BOOL,
 )
 UpdateProcThreadAttribute = _bind(
     "UpdateProcThreadAttribute",
-    [SIZE_T, DWORD, ctypes.c_size_t, ctypes.c_void_p, SIZE_T, ctypes.c_void_p, ctypes.c_void_p],
+    [ctypes.c_void_p, DWORD, ctypes.c_size_t, ctypes.c_void_p, SIZE_T, ctypes.c_void_p, ctypes.c_void_p],
     BOOL,
 )
-DeleteProcThreadAttributeList = _bind("DeleteProcThreadAttributeList", [SIZE_T], None)
+DeleteProcThreadAttributeList = _bind("DeleteProcThreadAttributeList", [ctypes.c_void_p], None)
 CreateProcessW = _bind(
     "CreateProcessW",
     [
@@ -184,8 +184,8 @@ class WindowsSession(TerminalSession):
             if ctypes.get_last_error() != 122:
                 raise ctypes.WinError(ctypes.get_last_error())
             self.attribute_buffer = ctypes.create_string_buffer(size.value)
-            attributes = SIZE_T(ctypes.addressof(self.attribute_buffer))
-            _check(InitializeProcThreadAttributeList(ctypes.byref(attributes), 1, 0, ctypes.byref(size)), "InitializeProcThreadAttributeList")
+            attributes = ctypes.c_void_p(ctypes.addressof(self.attribute_buffer))
+            _check(InitializeProcThreadAttributeList(attributes, 1, 0, ctypes.byref(size)), "InitializeProcThreadAttributeList")
             _check(
                 UpdateProcThreadAttribute(
                     attributes,
