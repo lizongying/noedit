@@ -176,7 +176,11 @@ class WindowsSession(TerminalSession):
             output_write = HANDLE()
 
             size = SIZE_T()
-            _check(InitializeProcThreadAttributeList(None, 1, 0, ctypes.byref(size)), "size attribute list")
+            # The documented sizing call returns FALSE with
+            # ERROR_INSUFFICIENT_BUFFER; that is success for this phase.
+            InitializeProcThreadAttributeList(None, 1, 0, ctypes.byref(size))
+            if ctypes.get_last_error() != 122:
+                raise ctypes.WinError(ctypes.get_last_error())
             self.attribute_buffer = ctypes.create_string_buffer(size.value)
             attributes = SIZE_T(ctypes.addressof(self.attribute_buffer))
             _check(InitializeProcThreadAttributeList(ctypes.byref(attributes), 1, 0, ctypes.byref(size)), "InitializeProcThreadAttributeList")

@@ -64,8 +64,13 @@ def main() -> int:
     patch_env["GIT_DIR"] = str(source_root / ".git")
     patch_env["GIT_WORK_TREE"] = str(source_root)
     shutil.copytree(upstream_root, source_root, dirs_exist_ok=True, ignore=shutil.ignore_patterns(".git", "bin"))
-    checked(["git", "apply", "--check", str(PATCH)], cwd=source_root, env=patch_env)
-    checked(["git", "apply", str(PATCH)], cwd=source_root, env=patch_env)
+    # Git for Windows may check the patch out with CRLF even though upstream
+    # sources use LF. Apply a normalized private copy so core.autocrlf cannot
+    # make every context line fail to match.
+    patch_copy = source_root.parent / "nolang-ffi-pointer.patch"
+    patch_copy.write_text(PATCH.read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
+    checked(["git", "apply", "--check", str(patch_copy)], cwd=source_root, env=patch_env)
+    checked(["git", "apply", str(patch_copy)], cwd=source_root, env=patch_env)
     go = shutil.which("go")
     if not go:
         raise SystemExit("Go is required to rebuild Nolang")
