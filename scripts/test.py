@@ -81,9 +81,9 @@ def main(argv: list[str] | None = None) -> int:
             run_checked([sys.executable, str(pty_dir / "test_windows.py"), str(binary)], timeout=240)
         passed += 1
         print("PASS terminal integration")
-    except SystemExit:
+    except SystemExit as exc:
         failed += 1
-        print("FAIL terminal integration", file=sys.stderr)
+        print(f"FAIL terminal integration: {exc}", file=sys.stderr)
     print(f"--- Test Summary ---\npassed: {passed}\nfailed: {failed}\ntotal: {passed + failed}")
     if failed:
         print("SOME TESTS FAILED")
