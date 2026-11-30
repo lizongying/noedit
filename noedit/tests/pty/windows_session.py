@@ -125,7 +125,7 @@ PeekNamedPipe = _bind(
     BOOL,
 )
 ReadFile = _bind("ReadFile", [HANDLE, ctypes.c_void_p, DWORD, ctypes.POINTER(DWORD), ctypes.c_void_p], BOOL)
-WriteFile = _bind("WriteFile", [HANDLE, ctypes.c_void_p, DWORD, ctypes.POINTER(DWORD), ctypes.c_void_p], BOOL)
+WriteFile = _bind("WriteFile", [HANDLE, ctypes.c_char_p, DWORD, ctypes.POINTER(DWORD), ctypes.c_void_p], BOOL)
 AttachConsole = _bind("AttachConsole", [DWORD], BOOL)
 FreeConsole = _bind("FreeConsole", [], BOOL)
 GenerateConsoleCtrlEvent = _bind("GenerateConsoleCtrlEvent", [DWORD, DWORD], BOOL)
@@ -269,7 +269,7 @@ class WindowsSession(TerminalSession):
         view = memoryview(data)
         while view:
             written = DWORD()
-            chunk = view[:4096]
+            chunk = bytes(view[:4096])
             _check(WriteFile(self.input_write, chunk, len(chunk), ctypes.byref(written), None), "WriteFile")
             if written.value == 0:
                 raise OSError("ConPTY input write returned zero")
