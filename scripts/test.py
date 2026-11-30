@@ -74,6 +74,21 @@ def main(argv: list[str] | None = None) -> int:
             if failed:
                 # Keep building the remaining suites so one run reports all failures.
                 continue
+    if os.name == "nt":
+        probe = tests_dir / "conpty_probe.exe"
+        run_checked([
+            zig,
+            "cc",
+            "--target=x86_64-windows-gnu",
+            "-std=c11",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            str(ROOT / "noedit/tests/pty/conpty_probe.c"),
+            "-o",
+            str(probe),
+        ], timeout=120)
+        run_checked([str(probe)], timeout=30)
     pty_dir = ROOT / "noedit/tests/pty"
     try:
         run_checked([sys.executable, str(pty_dir / "test_tui.py"), str(binary)], timeout=240)
