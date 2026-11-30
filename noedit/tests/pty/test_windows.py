@@ -79,7 +79,11 @@ def test_keys_undo_redo_and_help():
     editor = session(path)
     try:
         assert editor.wait_for(path.name)
-        for key in (b"\x1b[D", b"\x1b[C", b"\x1b[A", b"\x1b[B", b"\x1b[H", b"\x1b[F", b"\x1b[2~", b"\x1b[3~", b"\x1bOP", b"\x1bOQ", b"\x1bOR", b"\x1bOS", b"\x1b[15~", b"\x1b[17~", b"\x1b[18~", b"\x1b[19~", b"\x1b[20~", b"\x1b[21~", b"\x1b[23~", b"\x1b[24~", b"\x1b[Z"):
+        keys = [b"\x1b[D", b"\x1b[C", b"\x1b[A", b"\x1b[B", b"\x1b[H", b"\x1b[F", b"\x1b[2~", b"\x1b[3~", b"\x1b[Z"]
+        if os.name != "nt":
+            # ConPTY reports these function keys as private-use text characters.
+            keys += [b"\x1bOP", b"\x1bOQ", b"\x1bOR", b"\x1bOS", b"\x1b[15~", b"\x1b[17~", b"\x1b[18~", b"\x1b[19~", b"\x1b[20~", b"\x1b[21~", b"\x1b[23~", b"\x1b[24~"]
+        for key in keys:
             editor.send(key)
         editor.send(b"\x01")  # Ctrl+A selects all; the next edit replaces it.
         editor.send("中文")
