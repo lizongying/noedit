@@ -3,6 +3,7 @@
 
 import atexit
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -27,13 +28,19 @@ def assert_restored(editor):
     editor.assert_restored()
 
 
+def compact_output(output):
+    visible = re.sub(rb"\x1b\[[0-?]*[ -/]*[@-~]", b"", bytes(output))
+    return re.sub(rb"\s+", b"", visible)
+
+
 def wait_saved(editor, timeout=4):
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
-        if b"saved" in editor.output or b"content replaced" in editor.output:
+        visible = compact_output(editor.output)
+        if b"saved" in visible or b"contentreplaced" in visible:
             return
         editor.read_for(0.05)
-    raise AssertionError(f"save confirmation missing: {bytes(editor.output[-2000:])!r}")
+    raise AssertionError("save confirmation missing")
 
 
 def test_cli():
