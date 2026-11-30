@@ -170,6 +170,8 @@ class WindowsSession(TerminalSession):
         self.process = PROCESS_INFORMATION()
         self.input_write = HANDLE()
         self.output_read = HANDLE()
+        self.conpty_input = HANDLE()
+        self.conpty_output = HANDLE()
         self.attribute_buffer = None
         self.peak_rss_bytes = 0
         child_env = os.environ.copy()
@@ -177,14 +179,14 @@ class WindowsSession(TerminalSession):
         if env:
             child_env.update(env)
         security = SECURITY_ATTRIBUTES(ctypes.sizeof(SECURITY_ATTRIBUTES), None, True)
-        input_read = HANDLE()
-        output_write = HANDLE()
+        input_read = self.conpty_input
+        output_write = self.conpty_output
         child_output = HANDLE()
         try:
             _check(CreatePipe(ctypes.byref(input_read), ctypes.byref(self.input_write), ctypes.byref(security), 0), "CreatePipe input")
             _check(CreatePipe(ctypes.byref(child_output), ctypes.byref(output_write), ctypes.byref(security), 0), "CreatePipe output")
-            _check(SetHandleInformation(input_read, HANDLE_FLAG_INHERIT, 0), "protect ConPTY input")
-            _check(SetHandleInformation(output_write, HANDLE_FLAG_INHERIT, 0), "protect ConPTY output")
+            # The ConPTY ends stay inheritable and must remain open for the
+            # lifetime of the pseudoconsole; only the parent-facing ends are hidden.
             _check(SetHandleInformation(self.input_write, HANDLE_FLAG_INHERIT, 0), "protect parent input")
             _check(SetHandleInformation(child_output, HANDLE_FLAG_INHERIT, 0), "protect parent output")
             _check_hresult(CreatePseudoConsole(COORD(cols, rows), input_read, output_write, 0, ctypes.byref(self.pty)), "CreatePseudoConsole")
@@ -236,13 +238,6 @@ class WindowsSession(TerminalSession):
             )
             self.output_read = child_output
             child_output = HANDLE()
-            # The pseudoconsole duplicates these ends during CreateProcess. Drop
-            # the parent's copies only after the client is attached so channel
-            # teardown remains observable through the retained read handle.
-            _close(input_read)
-            _close(output_write)
-            input_read = HANDLE()
-            output_write = HANDLE()
             DeleteProcThreadAttributeList(attributes)
             self.attribute_buffer = None
             self.read_for(0.5)
@@ -340,5 +335,12 @@ class WindowsSession(TerminalSession):
         finally:
             ClosePseudoConsole(self.pty)
             self.pty = HANDLE()
-            for handle in (self.input_write, self.output_read, self.process.hThread, self.process.hProcess):
+            for handle in (
+                self.input_write,
+                self.output_read,
+                self.conpty_input,
+                self.conpty_output,
+                self.process.hThread,
+                self.process.hProcess,
+            ):
                 _close(handle)
