@@ -220,7 +220,8 @@ class WindowsSession(TerminalSession):
             startup.lpAttributeList = attributes.value
             print(
                 f"ConPTY attr: hpc={self.pty.value:#x} list={attributes.value:#x} "
-                f"cb={startup.cb} size={size.value} attrbytes={self.attribute_buffer.raw[:40].hex()}",
+                f"cb={startup.cb} size={size.value} attrbytes={self.attribute_buffer.raw[:56].hex()} " \
+                f"expect_hpc={self.pty.value:016x}",
                 flush=True,
             )
             environment = "\x00".join(f"{key}={value}" for key, value in sorted(child_env.items(), key=lambda item: item[0].upper())) + "\x00\x00"
