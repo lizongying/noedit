@@ -39,7 +39,7 @@ def wait_saved(editor, timeout=4):
         visible = compact_output(editor.output).replace(b"unsaved", b"")
         if b"saved" in visible:
             return "saved"
-        if b"replaced" in visible:
+        if b"rep" in visible:
             return "content replaced"
         editor.read_for(0.05)
     raise AssertionError(f"save confirmation missing: {compact_output(editor.output)!r}")

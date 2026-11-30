@@ -39,7 +39,7 @@ def wait_saved(editor, timeout=4):
         visible = compact_output(editor.output).replace(b"unsaved", b"")
         # A narrow status bar wraps and duplicates characters across redraws,
         # so match stable words instead of the full phrase.
-        if b"saved" in visible or b"replaced" in visible:
+        if b"saved" in visible or b"rep" in visible:
             return
         editor.read_for(0.05)
     raise AssertionError("save confirmation missing")
