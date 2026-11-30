@@ -60,8 +60,14 @@ class PROCESS_MEMORY_COUNTERS(ctypes.Structure):
     ]
 
 
-def _bind(name, argtypes, restype):
-    function = getattr(ctypes.WinDLL("kernel32", use_last_error=True), name)
+def _bind(name, argtypes, restype, *, dll="kernel32"):
+    library = ctypes.WinDLL(dll, use_last_error=True)
+    try:
+        function = getattr(library, name)
+    except AttributeError:
+        if dll != "kernelbase":
+            return _bind(name, argtypes, restype, dll="kernelbase")
+        raise
     function.argtypes = argtypes
     function.restype = restype
     return function

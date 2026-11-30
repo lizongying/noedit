@@ -5,8 +5,10 @@
 os.mkdir('tmp', 493)
 os.mkdir('tmp/tests', 493)
 path = 'tmp/tests/save-test-' - terminal.pid().to-str() - '.txt'
+windows = terminal.is-windows()
 code = files.save(path, 'hello\n世界')
-harness.check(code == 0, 'atomic save new file')
+windows -> harness.check(code == -10, 'atomic save new file with directory sync warning')
+! windows -> harness.check(code == 0, 'atomic save new file')
 result file-result
 result.new()
 result.load(path)
@@ -18,7 +20,6 @@ harness.check(result.code == -3, 'explicit load limit rejects oversized input')
 
 terminal.chmod(path, 416)
 code = files.save(path, 'updated')
-windows = terminal.is-windows()
 windows -> harness.check(code == -10, 'atomic overwrite with directory sync warning')
 ! windows -> harness.check(code == 0, 'atomic overwrite')
 mode = terminal.stat-field(path, 0)

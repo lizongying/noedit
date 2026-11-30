@@ -14,7 +14,8 @@ from session import create_session, platform_signals
 
 ROOT = Path(__file__).resolve().parents[3]
 BINARY = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / "tmp/noedit"
-TMP = Path(tempfile.mkdtemp(prefix="noedit-pty-"))
+(ROOT / "tmp").mkdir(parents=True, exist_ok=True)
+TMP = Path(tempfile.mkdtemp(prefix="noedit-pty-", dir=ROOT / "tmp"))
 atexit.register(shutil.rmtree, TMP, ignore_errors=True)
 
 
