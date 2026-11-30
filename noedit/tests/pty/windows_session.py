@@ -5,6 +5,7 @@ from __future__ import annotations
 import ctypes
 import os
 import subprocess
+import sys
 import time
 from ctypes import wintypes
 from pathlib import Path
@@ -282,18 +283,22 @@ class WindowsSession(TerminalSession):
         event = 0 if signo == 2 else 1 if signo == 15 else None
         if event is None:
             raise ValueError(f"unsupported Windows console signal: {signo}")
-        FreeConsole()
-        try:
-            _check(AttachConsole(self.process.dwProcessId), "AttachConsole")
-            # NULL handler with TRUE makes this process ignore console control
-            # events, so the broadcast to the child's console does not kill us.
-            _check(SetConsoleCtrlHandler(None, True), "SetConsoleCtrlHandler")
-            _check(GenerateConsoleCtrlEvent(event, 0), "GenerateConsoleCtrlEvent")
-        finally:
-            # Keep the ignore state: the generated event is delivered
-            # asynchronously and restoring the default handler here would let
-            # the pending Ctrl+C terminate this test process.
-            FreeConsole()
+        # Attach from a short-lived helper instead of this test process. The
+        # console control event is broadcast to every attached process, so
+        # attaching here would also deliver it to the test runner.
+        script = (
+            "import ctypes, sys\n"
+            "kernel = ctypes.WinDLL('kernel32', use_last_error=True)\n"
+            "kernel.FreeConsole()\n"
+            "assert kernel.AttachConsole(int(sys.argv[1]))\n"
+            "kernel.SetConsoleCtrlHandler(None, True)\n"
+            "assert kernel.GenerateConsoleCtrlEvent(int(sys.argv[2]), 0)\n"
+        )
+        subprocess.run(
+            [sys.executable, "-c", script, str(self.process.dwProcessId), str(event)],
+            timeout=5,
+            check=False,
+        )
 
     def poll(self):
         counters = PROCESS_MEMORY_COUNTERS()
