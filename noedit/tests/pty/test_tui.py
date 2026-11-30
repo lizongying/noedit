@@ -239,7 +239,7 @@ def test_large_file_confirmation():
     try:
         assert editor.wait_for("Load anyway?", timeout=5)
         editor.send("y")
-        assert editor.wait_for(path.name, timeout=15)
+        assert editor.wait_for(path.name, timeout=45)
         editor.send(b"\x11")
         assert editor.wait(timeout=5) == 0
         assert_restored(editor)

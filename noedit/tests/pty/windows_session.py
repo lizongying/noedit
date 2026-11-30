@@ -190,7 +190,7 @@ class WindowsSession(TerminalSession):
                     attributes,
                     0,
                     PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE,
-                    ctypes.byref(self.pty),
+                    self.pty.value,
                     ctypes.sizeof(self.pty),
                     None,
                     None,
@@ -199,6 +199,7 @@ class WindowsSession(TerminalSession):
             )
             startup = STARTUPINFOEXW()
             startup.cb = ctypes.sizeof(startup)
+            startup.dwFlags = STARTF_USESTDHANDLES
             startup.lpAttributeList = attributes.value
             environment = "\x00".join(f"{key}={value}" for key, value in sorted(child_env.items(), key=lambda item: item[0].upper())) + "\x00\x00"
             environment_buffer = ctypes.create_string_buffer(environment.encode("utf-16-le"))
