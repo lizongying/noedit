@@ -75,6 +75,11 @@ def main(argv: list[str] | None = None) -> int:
                 # Keep building the remaining suites so one run reports all failures.
                 continue
     pty_dir = ROOT / "noedit/tests/pty"
+    if os.name == "nt":
+        _r = _sp_min = None
+        import subprocess as _sp2
+        _r = _sp2.run([sys.executable, str(pty_dir / "conpty_min.py")], capture_output=True, text=True, timeout=60)
+        print("MIN CTYPES stdout:", _r.stdout, "\nMIN CTYPES stderr:", _r.stderr)
     if os.name == "nt" and zig:
         probe_src = pty_dir / "conpty_probe.c"
         probe_exe = tests_dir / ("conpty_probe" + target.suffix)
