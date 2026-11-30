@@ -240,10 +240,10 @@ class WindowsSession(TerminalSession):
             child_output = HANDLE()
             DeleteProcThreadAttributeList(attributes)
             self.attribute_buffer = None
-            self.read_for(0.5)
+            self.read_for(2.5)
             print(
                 f"ConPTY diagnostic: pid={self.process.dwProcessId}, exit={self.poll()}, "
-                f"output={bytes(self.output[:200])!r}",
+                f"output={bytes(self.output[:800])!r}",
                 flush=True,
             )
         except BaseException:
