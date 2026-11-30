@@ -128,8 +128,14 @@ def main() -> int:
     smoke_env = os.environ.copy()
     smoke_env["NOLANG_AST_CACHE_OFF"] = "1"
     smoke_cc = "/usr/bin/clang" if sys.platform == "darwin" else "zig" if os.name == "nt" else "clang"
+    smoke_binary = ROOT / "tmp" / ("bootstrap-ffi-smoke.exe" if os.name == "nt" else "bootstrap-ffi-smoke")
+    checked(
+        [str(compiler), "build", "-cc", smoke_cc, "-o", str(smoke_binary), str(smoke)],
+        cwd=ROOT,
+        env=smoke_env,
+    )
     smoke_result = subprocess.run(
-        [str(compiler), "run", "-cc", smoke_cc, str(smoke)], cwd=ROOT, env=smoke_env,
+        [str(smoke_binary)], cwd=ROOT, env=smoke_env,
         capture_output=True, text=True, check=False,
     )
     if smoke_result.returncode != 0 or smoke_result.stdout != "\n":
