@@ -212,6 +212,11 @@ class WindowsSession(TerminalSession):
             # handles when this flag is present; without it the child keeps
             # the parent's inherited pipes and fails the TTY check.
             startup.dwFlags = STARTF_USESTDHANDLES
+            # Explicitly set stdin/stdout/stderr to ConPTY pipe ends so the child
+            # uses the pseudoconsole instead of inheriting the parent's console handles.
+            startup.hStdInput = self.input_write
+            startup.hStdOutput = output_write
+            startup.hStdError = output_write
             startup.lpAttributeList = attributes.value
             environment = "\x00".join(f"{key}={value}" for key, value in sorted(child_env.items(), key=lambda item: item[0].upper())) + "\x00\x00"
             environment_buffer = ctypes.create_string_buffer(environment.encode("utf-16-le"))
