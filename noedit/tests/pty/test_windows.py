@@ -36,10 +36,10 @@ def compact_output(output):
 def wait_saved(editor, timeout=4):
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
-        visible = compact_output(editor.output)
+        visible = compact_output(editor.output).replace(b"unsaved", b"")
         if b"saved" in visible:
             return "saved"
-        if b"contentrep" in visible:
+        if b"replaced" in visible:
             return "content replaced"
         editor.read_for(0.05)
     raise AssertionError(f"save confirmation missing: {compact_output(editor.output)!r}")

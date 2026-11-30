@@ -66,8 +66,8 @@ def compact_output(output):
 def wait_save(session, timeout=5):
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
-        visible = compact_output(session.output)
-        if b"saved" in visible or b"contentrep" in visible:
+        visible = compact_output(session.output).replace(b"unsaved", b"")
+        if b"saved" in visible or b"replaced" in visible:
             return
         session.read_for(0.05)
     raise TimeoutError(f"save confirmation missing: {compact_output(session.output)!r}")
