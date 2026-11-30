@@ -234,7 +234,7 @@ class WindowsSession(TerminalSession):
                     command_buffer,
                     None,
                     None,
-                    False,
+                    True,
                     EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT,
                     environment_buffer,
                     None,
