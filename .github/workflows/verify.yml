@@ -112,7 +112,7 @@ jobs:
         with:
           version: 0.16.0
       - uses: KyleMayes/install-llvm-action@v2
-        if: matrix.target == 'linux/amd64' || matrix.target == 'linux/arm64'
+        if: matrix.target != 'darwin/amd64' && !startsWith(matrix.target, 'windows/')
         with:
           version: '21.1.8'
           directory: ${{ runner.temp }}/llvm

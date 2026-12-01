@@ -31,7 +31,7 @@
       <div class="sidebar-group"><p class="sidebar-title">入门</p><a href="getting-started.html" aria-current="page">快速开始</a><a href="keybindings.html">快捷键</a></div>
       <div class="sidebar-group"><p class="sidebar-title">进阶</p><a href="safety.html">安全与限制</a></div>
       <div class="sidebar-group"><p class="sidebar-title">开发</p><a href="architecture.html">项目架构</a><a href="development.html">开发与测试</a></div>
-      <div class="sidebar-footer"><a href="https://github.com/lizongying/noedit/releases/latest">最新版本 v0.1.2 ↗</a><br><a href="https://github.com/lizongying/noedit/issues">报告问题 ↗</a></div>
+      <div class="sidebar-footer"><a href="https://github.com/lizongying/noedit/releases/latest">最新版本 v0.1.3 ↗</a><br><a href="https://github.com/lizongying/noedit/issues">报告问题 ↗</a></div>
     </nav>
 
     <main id="main">
@@ -39,7 +39,7 @@
         <p class="eyebrow">入门 · 约 5 分钟</p>
         <h1>快速开始</h1>
         <p class="lead">noedit 是一个基于 Nolang 的现代非模态终端编辑器。它在本地终端或 SSH 会话中直接运行，不需要 GUI，也不提供内嵌 SSH、SFTP 或终端。</p>
-        <p><span class="badge"><span class="badge-dot"></span>当前版本 v0.1.2</span></p>
+        <p><span class="badge"><span class="badge-dot"></span>当前版本 v0.1.3</span></p>
 
         <h2 id="requirements">环境要求</h2>
         <div class="grid-2">
@@ -52,19 +52,19 @@
         <h3>方式一：下载二进制</h3>
         <p>从 <a href="https://github.com/lizongying/noedit/releases/latest">GitHub Releases</a> 下载与系统及架构匹配的文件：</p>
         <div class="table-wrap"><table><thead><tr><th>文件</th><th>适用平台</th></tr></thead><tbody>
-          <tr><td><code>noedit-darwin-arm64-v0.1.2</code></td><td>Apple Silicon macOS</td></tr>
-          <tr><td><code>noedit-darwin-amd64-v0.1.2</code></td><td>Intel macOS</td></tr>
-          <tr><td><code>noedit-linux-arm64-v0.1.2</code></td><td>ARM64 Linux</td></tr>
-          <tr><td><code>noedit-linux-amd64-v0.1.2</code></td><td>x86-64 Linux</td></tr>
-          <tr><td><code>noedit-windows-amd64-v0.1.2.exe</code></td><td>x86-64 Windows 10/11 与 Windows Terminal</td></tr>
-          <tr><td><code>noedit-windows-arm64-v0.1.2.exe</code></td><td>ARM64 Windows 11 与 Windows Terminal</td></tr>
+          <tr><td><code>noedit-darwin-arm64-v0.1.3</code></td><td>Apple Silicon macOS</td></tr>
+          <tr><td><code>noedit-darwin-amd64-v0.1.3</code></td><td>Intel macOS</td></tr>
+          <tr><td><code>noedit-linux-arm64-v0.1.3</code></td><td>ARM64 Linux</td></tr>
+          <tr><td><code>noedit-linux-amd64-v0.1.3</code></td><td>x86-64 Linux</td></tr>
+          <tr><td><code>noedit-windows-amd64-v0.1.3.exe</code></td><td>x86-64 Windows 10/11 与 Windows Terminal</td></tr>
+          <tr><td><code>noedit-windows-arm64-v0.1.3.exe</code></td><td>ARM64 Windows 11 与 Windows Terminal</td></tr>
         </tbody></table></div>
-        <div class="code-block"><div class="code-label">Shell</div><button class="copy-button" type="button" aria-label="复制代码"><svg class="copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg><span class="copied">已复制</span></button><pre><code>chmod +x noedit-&lt;platform&gt;-&lt;arch&gt;-v0.1.2
-./noedit-&lt;platform&gt;-&lt;arch&gt;-v0.1.2 --version
-./noedit-&lt;platform&gt;-&lt;arch&gt;-v0.1.2 README.md</code></pre></div>
+        <div class="code-block"><div class="code-label">Shell</div><button class="copy-button" type="button" aria-label="复制代码"><svg class="copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg><span class="copied">已复制</span></button><pre><code>chmod +x noedit-&lt;platform&gt;-&lt;arch&gt;-v0.1.3
+./noedit-&lt;platform&gt;-&lt;arch&gt;-v0.1.3 --version
+./noedit-&lt;platform&gt;-&lt;arch&gt;-v0.1.3 README.md</code></pre></div>
         <p>Windows PowerShell：</p>
-        <div class="code-block"><div class="code-label">PowerShell</div><pre><code>.\noedit-windows-amd64-v0.1.2.exe --version
-.\noedit-windows-amd64-v0.1.2.exe README.md</code></pre></div>
+        <div class="code-block"><div class="code-label">PowerShell</div><pre><code>.\noedit-windows-amd64-v0.1.3.exe --version
+.\noedit-windows-amd64-v0.1.3.exe README.md</code></pre></div>
         <p>发布页同时提供 <code>checksums-sha256.txt</code>。Linux 可使用 <code>sha256sum -c checksums-sha256.txt</code> 校验下载文件。另有 <code>noedit-ast.zip</code>，供 <code>no add noedit@github.com/lizongying/noedit</code> 作为预编 AST 依赖使用，与平台无关。</p>
 
         <h3>方式二：从源码构建</h3>

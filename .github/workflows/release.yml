@@ -80,4 +80,4 @@ jobs:
           gh release create "$GITHUB_REF_NAME" artifacts/release/* \
             --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "noedit $GITHUB_REF_NAME" --generate-notes \
-            --notes "六目标原生构建、测试与基准通过（Windows arm64 为交叉编译，未在本机执行测试）。同时提供 noedit-ast.zip 预编 AST 包。v0.1.0 与 v0.1.1 资产保持不变。下载 checksums-sha256.txt 校验全部产物。"
+            --notes "六目标原生构建、测试与基准通过（Windows arm64 为交叉编译，未在本机执行测试）。同时提供 noedit-ast.zip 预编 AST 包。此前版本的资产保持不变。下载 checksums-sha256.txt 校验全部产物。"
