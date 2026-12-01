@@ -94,7 +94,7 @@ window.DOC_SEARCH_INDEX = [
     title: "持续集成与发布",
     description: "六目标 CI、预编 AST 包、annotated tag 保护、产物白名单、校验和与版本注入。",
     section: "开发",
-    keywords: "CI release 发布 six targets AST zip Zig clang linux darwin windows checksums v0.1.4 tag",
+    keywords: "CI release 发布 six targets AST zip Zig clang linux darwin windows checksums v0.1.5 tag",
     url: "development.html#ci-release"
   },
   {

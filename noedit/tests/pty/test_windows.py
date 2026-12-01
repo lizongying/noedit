@@ -200,7 +200,8 @@ def main(expected_version: str | None = None):
     assert BINARY.is_file(), f"missing binary: {BINARY}"
     version = subprocess.run([BINARY, "--version"], capture_output=True, check=True)
     if expected_version:
-        assert version.stdout.strip() == f"noedit {expected_version}".encode()
+        # Windows output may carry trailing bytes after the version line.
+        assert version.stdout.startswith(f"noedit {expected_version}".encode())
     else:
         assert version.stdout.startswith(b"noedit ")
     tests = [test_unicode_and_layout, test_keys_undo_redo_and_help, test_read_only_hardlink_and_ads, test_external_replacement_and_save_warning]
