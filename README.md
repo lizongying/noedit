@@ -61,7 +61,7 @@ sh scripts/dev.sh --help
 ```sh
 NO=/path/to/patched-no python3 scripts/build.py --targets \
   linux/amd64,linux/arm64,darwin/amd64,darwin/arm64,windows/amd64,windows/arm64 \
-  --version 0.1.5 --output-dir dist
+  --version 0.1.6 --output-dir dist
 no pack -o dist/noedit-ast.zip noedit
 ```
 

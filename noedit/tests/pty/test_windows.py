@@ -214,4 +214,4 @@ def main(expected_version: str | None = None):
 if __name__ == "__main__":
     import sys
 
-    main(sys.argv[1] if len(sys.argv) > 1 else None)
+    main(sys.argv[2] if len(sys.argv) > 2 else None)
