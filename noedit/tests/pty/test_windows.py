@@ -194,12 +194,15 @@ def test_external_replacement_and_save_warning():
         editor.close()
 
 
-def main():
+def main(expected_version: str | None = None):
     if os.name != "nt":
         raise SystemExit("test_windows.py requires Windows")
     assert BINARY.is_file(), f"missing binary: {BINARY}"
     version = subprocess.run([BINARY, "--version"], capture_output=True, check=True)
-    assert version.stdout.startswith(b"noedit 0.1.1")
+    if expected_version:
+        assert version.stdout.strip() == f"noedit {expected_version}".encode()
+    else:
+        assert version.stdout.startswith(b"noedit ")
     tests = [test_unicode_and_layout, test_keys_undo_redo_and_help, test_read_only_hardlink_and_ads, test_external_replacement_and_save_warning]
     for test in tests:
         test()
@@ -208,4 +211,6 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+
+    main(sys.argv[1] if len(sys.argv) > 1 else None)

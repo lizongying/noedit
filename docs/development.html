@@ -31,7 +31,7 @@
       <div class="sidebar-group"><p class="sidebar-title">入门</p><a href="getting-started.html">快速开始</a><a href="keybindings.html">快捷键</a></div>
       <div class="sidebar-group"><p class="sidebar-title">进阶</p><a href="safety.html">安全与限制</a></div>
       <div class="sidebar-group"><p class="sidebar-title">开发</p><a href="architecture.html">项目架构</a><a href="development.html" aria-current="page">开发与测试</a></div>
-      <div class="sidebar-footer"><a href="https://github.com/lizongying/noedit/releases/latest">最新版本 v0.1.3 ↗</a><br><a href="https://github.com/lizongying/noedit/issues">报告问题 ↗</a></div>
+      <div class="sidebar-footer"><a href="https://github.com/lizongying/noedit/releases/latest">最新版本 v0.1.4 ↗</a><br><a href="https://github.com/lizongying/noedit/issues">报告问题 ↗</a></div>
     </nav>
 
     <main id="main">
@@ -104,7 +104,7 @@ python3 noedit/tests/pty/test_tui.py tmp/noedit</code></pre></div>
         </tbody></table></div>
         <p>发布流程校验产物文件名、magic bytes、AST zip 与 SHA-256，并通过 <code>-ld-VERSION</code> 注入版本。本地复现：</p>
         <div class="code-block"><div class="code-label">发布构建</div><button class="copy-button" type="button" aria-label="复制代码"><svg class="copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg><span class="copied">已复制</span></button><pre><code>python3 scripts/build.py --targets linux/amd64,linux/arm64,darwin/amd64,darwin/arm64,windows/amd64,windows/arm64 \
-  --version 0.1.1 --output-dir dist
+  --version 0.1.4 --output-dir dist
 no pack -o dist/noedit-ast.zip noedit</code></pre></div>
 
         <h2 id="docs">文档站开发</h2>

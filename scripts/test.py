@@ -78,7 +78,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         run_checked([sys.executable, str(pty_dir / "test_tui.py"), str(binary)], timeout=240)
         if os.name == "nt":
-            run_checked([sys.executable, str(pty_dir / "test_windows.py"), str(binary)], timeout=240)
+            run_checked([sys.executable, str(pty_dir / "test_windows.py"), str(binary), version], timeout=240)
         passed += 1
         print("PASS terminal integration")
     except SystemExit as exc:
