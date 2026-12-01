@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/lizongying/noedit/actions/workflows/ci.yml/badge.svg)](https://github.com/lizongying/noedit/actions/workflows/ci.yml)
 [![Docs](https://img.shields.io/badge/docs-GitHub%20Pages-147a47)](https://lizongying.github.io/noedit/)
+[![nohub](https://img.shields.io/badge/nohub-noedit-147a47)](https://lizongying.github.io/nohub/?package=noedit:latest@github.com/lizongying/noedit)
 
 noedit 是一个基于 Nolang 的现代终端 TUI 编辑器。它对标 micro，采用非模态交互，键盘为主、鼠标为辅，可在本地终端和 SSH 会话中直接运行。
 
@@ -20,6 +21,22 @@ noedit 是一个基于 Nolang 的现代终端 TUI 编辑器。它对标 micro，
 - 真彩色、256 色和无彩色降级。
 - 同目录临时文件、短写/EINTR 处理、权限保留、`fsync`、原子 `rename` 和目录同步。
 
+## 安装
+
+noedit 已发布到 [nohub](https://lizongying.github.io/nohub/?package=noedit:latest@github.com/lizongying/noedit)，可通过 `no` 命令安装可执行文件或导入为项目依赖。
+
+安装可执行文件：
+
+```sh
+no install noedit:latest@github.com/lizongying/noedit
+```
+
+在 Nolang 项目中导入包：
+
+```sh
+no add noedit:latest@github.com/lizongying/noedit
+```
+
 ## 构建
 
 需要 Nolang `v0.4.41` 加仓库内的最小 FFI/链接补丁，以及 C 编译器。Linux/Windows 使用 Zig 0.16.0，macOS 使用 clang。先运行 `python3 scripts/bootstrap-nolang.py`：默认用 Python 标准库下载官方 v0.4.41 源码，也可设置 `NOLANG_SRC` 指向本地源码的 `src`；或设置 `NO` 指向已打补丁的编译器。
@@ -34,8 +51,8 @@ sh scripts/dev.sh --help
 
 ## 持续集成与发布
 
-- CI 在 Ubuntu、macOS 和 Windows 的五个原生目标上执行格式检查、严格 vet、完整测试和基准。
-- Release 先验证 annotated tag、源码版本和 Release 不存在，再复用同一验证工作流，只发布已通过原生测试的五个二进制和校验和。
+- CI 在 Ubuntu、macOS 和 Windows 的六个目标上执行格式检查、严格 vet、完整测试和基准（Windows arm64 为 Zig 交叉编译，不执行本机测试）。
+- Release 先验证 annotated tag、源码版本和 Release 不存在，再复用同一验证工作流，只发布已验证的六个二进制、`noedit-ast.zip` 预编 AST 包和校验和。
 - 版本通过 `-ld-VERSION=...` 注入，构建过程不改写 `main.no`；已有 `v0.1.0` tag 与资产保持不变。
 - `docs/` 变更推送到 `main` 后，Pages 工作流会校验页面、资源、内部链接和搜索索引，并自动部署文档站。
 
@@ -43,8 +60,9 @@ sh scripts/dev.sh --help
 
 ```sh
 NO=/path/to/patched-no python3 scripts/build.py --targets \
-  linux/amd64,linux/arm64,darwin/amd64,darwin/arm64,windows/amd64 \
-  --version 0.1.1 --output-dir dist
+  linux/amd64,linux/arm64,darwin/amd64,darwin/arm64,windows/amd64,windows/arm64 \
+  --version 0.1.2 --output-dir dist
+no pack -o dist/noedit-ast.zip noedit
 ```
 
 ## 文档站

@@ -42,6 +42,16 @@ jobs:
           flavor: embedded
       - name: Build patched Nolang v0.4.41
         run: python3 scripts/bootstrap-nolang.py
+      - name: Pack AST package
+        run: no pack -o dist/noedit-ast.zip noedit
+      - name: Upload AST package
+        if: inputs.upload-artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: noedit-ast
+          path: dist/noedit-ast.zip
+          if-no-files-found: error
+          retention-days: 7
       - name: Validate documentation and Python syntax
         run: |
           python3 scripts/check-docs.py
@@ -82,6 +92,12 @@ jobs:
             runner: windows-2025
             artifact: windows-amd64
             zig: 'true'
+          # Cross-compiled with Zig on the Windows x64 runner; execution tests
+          # stay with the native amd64 job because there is no ARM64 runner.
+          - target: windows/arm64
+            runner: windows-2025
+            artifact: windows-arm64
+            zig: 'true'
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v6
@@ -96,7 +112,7 @@ jobs:
         with:
           version: 0.16.0
       - uses: KyleMayes/install-llvm-action@v2
-        if: matrix.target != 'darwin/amd64' && matrix.target != 'windows/amd64'
+        if: matrix.target == 'linux/amd64' || matrix.target == 'linux/arm64'
         with:
           version: '21.1.8'
           directory: ${{ runner.temp }}/llvm
@@ -120,16 +136,18 @@ jobs:
       - name: Build patched Nolang v0.4.41
         run: python scripts/bootstrap-nolang.py
       - name: Build native binary
-        run: python scripts/build.py --target ${{ matrix.target }} --version ${{ inputs.version }} --output dist/noedit${{ matrix.target == 'windows/amd64' && '.exe' || '' }}
+        run: python scripts/build.py --target ${{ matrix.target }} --version ${{ inputs.version }} --output dist/noedit${{ startsWith(matrix.target, 'windows/') && '.exe' || '' }}
       - name: Test native binary
-        run: python scripts/test.py --binary dist/noedit${{ matrix.target == 'windows/amd64' && '.exe' || '' }} --version ${{ inputs.version }}
+        if: matrix.target != 'windows/arm64'
+        run: python scripts/test.py --binary dist/noedit${{ startsWith(matrix.target, 'windows/') && '.exe' || '' }} --version ${{ inputs.version }}
       - name: Benchmark native binary
-        run: python scripts/benchmark.py --binary dist/noedit${{ matrix.target == 'windows/amd64' && '.exe' || '' }}
-      - name: Upload tested binary
+        if: matrix.target != 'windows/arm64'
+        run: python scripts/benchmark.py --binary dist/noedit${{ startsWith(matrix.target, 'windows/') && '.exe' || '' }}
+      - name: Upload built binary
         if: inputs.upload-artifacts
         uses: actions/upload-artifact@v7
         with:
           name: noedit-${{ matrix.artifact }}
           if-no-files-found: error
-          path: dist/noedit${{ matrix.target == 'windows/amd64' && '.exe' || '' }}
+          path: dist/noedit${{ startsWith(matrix.target, 'windows/') && '.exe' || '' }}
           retention-days: 7

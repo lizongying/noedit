@@ -13,7 +13,7 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-EXPECTED_TARGETS = {"linux/amd64", "linux/arm64", "darwin/amd64", "darwin/arm64", "windows/amd64"}
+EXPECTED_TARGETS = {"linux/amd64", "linux/arm64", "darwin/amd64", "darwin/arm64", "windows/amd64", "windows/arm64"}
 
 
 def git(*args: str) -> str:
@@ -55,7 +55,7 @@ def main() -> int:
             raise
     else:
         raise SystemExit(f"release already exists; refusing to update: {release['html_url']}")
-    print(f"release preflight passed: {tag}, annotated, five targets, no existing Release")
+    print(f"release preflight passed: {tag}, annotated, six targets, AST package, no existing Release")
     return 0
 
 

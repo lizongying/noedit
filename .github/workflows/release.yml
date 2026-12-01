@@ -64,13 +64,14 @@ jobs:
         run: |
           set -euo pipefail
           mkdir artifacts/release
-          for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64; do
+          for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do
             os="${target%/*}"
             arch="${target#*/}"
             ext=""
             [ "$os" != windows ] || ext=".exe"
             mv "artifacts/raw/noedit-${os}-${arch}/noedit${ext}" "artifacts/release/noedit-${os}-${arch}-v${VERSION}${ext}"
           done
+          cp artifacts/raw/noedit-ast/noedit-ast.zip artifacts/release/noedit-ast.zip
           python3 scripts/verify-release.py artifacts/release "$VERSION"
           if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo 'Release already exists; refusing to update' >&2
@@ -79,4 +80,4 @@ jobs:
           gh release create "$GITHUB_REF_NAME" artifacts/release/* \
             --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "noedit $GITHUB_REF_NAME" --generate-notes \
-            --notes "五目标原生构建、测试与基准通过。Windows amd64 原生支持；v0.1.0 资产保持不变。下载 checksums-sha256.txt 校验全部产物。"
+            --notes "六目标原生构建、测试与基准通过（Windows arm64 为交叉编译，未在本机执行测试）。同时提供 noedit-ast.zip 预编 AST 包。v0.1.0 与 v0.1.1 资产保持不变。下载 checksums-sha256.txt 校验全部产物。"

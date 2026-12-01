@@ -6,6 +6,7 @@ from __future__ import annotations
 import importlib.util
 import sys
 import tempfile
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -28,6 +29,8 @@ def fixture(directory: Path) -> None:
             pe[0x3C:0x40] = (64).to_bytes(4, "little")
             pe[64:68] = b"PE\0\0"
             path.write_bytes(pe)
+    with zipfile.ZipFile(directory / module.AST_ASSET, "w") as bundle:
+        bundle.writestr("main.gob", b"fixture")
 
 
 def expect_failure(directory: Path) -> None:
@@ -51,12 +54,17 @@ def main() -> int:
     try:
         sys.argv = ["verify-release.py", str(valid), "0.1.1"]
         assert module.main() == 0
-        assert len((valid / "checksums-sha256.txt").read_text().splitlines()) == 5
+        assert len((valid / "checksums-sha256.txt").read_text().splitlines()) == len(module.TARGETS) + 1
         missing = tmp / "missing"
         missing.mkdir()
         fixture(missing)
-        (missing / module.asset_name("windows/amd64", "0.1.1")).unlink()
+        (missing / module.asset_name("windows/arm64", "0.1.1")).unlink()
         expect_failure(missing)
+        missing_ast = tmp / "missing-ast"
+        missing_ast.mkdir()
+        fixture(missing_ast)
+        (missing_ast / module.AST_ASSET).unlink()
+        expect_failure(missing_ast)
         corrupt = tmp / "corrupt"
         corrupt.mkdir()
         fixture(corrupt)
@@ -69,7 +77,7 @@ def main() -> int:
         expect_failure(extra)
     finally:
         sys.argv = original
-    print("release verifier tests passed: valid, missing, corrupt, extra")
+    print("release verifier tests passed: valid, missing, missing AST, corrupt, extra")
     return 0
 
 

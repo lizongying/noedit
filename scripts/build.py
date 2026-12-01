@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build and verify noedit for the five supported native targets."""
+"""Build and verify noedit for the six supported native targets."""
 
 from __future__ import annotations
 
@@ -51,6 +51,7 @@ TARGETS = {
     "darwin/amd64": Target("darwin/amd64", "macos-15-intel", "x86_64-apple-macosx11.0.0", "x86_64-apple-macos11.0", "clang", "posix"),
     "darwin/arm64": Target("darwin/arm64", "macos-15", "aarch64-apple-macosx11.0.0", "arm64-apple-macos11.0", "clang", "posix"),
     "windows/amd64": Target("windows/amd64", "windows-2025", "x86_64-w64-windows-gnu", "x86_64-w64-windows-gnu", "zig", "windows"),
+    "windows/arm64": Target("windows/arm64", "windows-2025", "aarch64-w64-windows-gnu", "aarch64-w64-windows-gnu", "zig", "windows"),
 }
 
 
@@ -241,7 +242,7 @@ def default_output(target: Target, version: str, output_dir: Path | None) -> Pat
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--target", default="host", help="host or one of the five supported targets")
+    parser.add_argument("--target", default="host", help="host or one of the six supported targets")
     parser.add_argument("--targets", help="comma/space separated targets; requires --output-dir")
     parser.add_argument("--output", type=Path, help="single output binary")
     parser.add_argument("--output-dir", type=Path, help="directory for named release binaries")
