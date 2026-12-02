@@ -10,17 +10,17 @@ file-result {
     message str
 }
 
-file-result.new = () {
+file-result.new = () (self) {
     .text = ''
     .code = 0
     .message = ''
 }
 
-file-result.load = (path str) {
+file-result.load = (path str) (self) {
     .load-with-limit(path, MAX-FILE-BYTES)
 }
 
-file-result.load-with-limit = (path str, limit i64) {
+file-result.load-with-limit = (path str, limit i64) (self) {
     .text = ''
     .code = 0
     .message = ''

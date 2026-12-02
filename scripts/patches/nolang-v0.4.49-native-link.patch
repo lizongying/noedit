@@ -1,0 +1,86 @@
+diff --git a/src/build/builder.go b/src/build/builder.go
+index d9ccad5..f315dd2 100644
+--- a/src/build/builder.go
++++ b/src/build/builder.go
+@@ -71,12 +71,17 @@ func DetectTarget() string {
+ // --target 仍用 "apple-darwin" 會報
+ // "unable to parse target query 'aarch64-apple-darwin': UnknownOperatingSystem"
+ // —— zig 的 OS 名是 "macos" 而非 LLVM 的 "darwin"。clang 原生接受 apple-darwin，
+-// 不走此轉換。非 Apple 目標原樣返回（冪等）。
++// 不走此轉換。Windows 的 w64 vendor 別名正規化為 <arch>-windows-gnu；
++// 其他非 Apple 目標原樣返回（冪等）。
+ func zigTargetTriple(t string) string {
+ 	if t == "" {
+ 		return t
+ 	}
+ 	parts := strings.Split(t, "-")
++	if len(parts) >= 4 && parts[1] == "w64" && parts[2] == "windows" {
++		parts = append([]string{parts[0], "windows"}, parts[3:]...)
++		t = strings.Join(parts, "-")
++	}
+ 	if len(parts) < 2 {
+ 		return t
+ 	}
+@@ -922,6 +927,20 @@ func vprintf(sink *bytes.Buffer, format string, args ...any) {
+ // 的 IR 解析器會自動把型別化指標升級為 opaque `ptr`（opt/llc 靜默接受、無 warning），
+ // 故該 toOpaquePointers 重寫層是死代碼，已於 2026-10-09 刪除——不要再加回來。
+ 
++// linkSearchFlags exposes explicit native library search directories without
++// requiring a platform-specific compiler wrapper. Paths use the host path-list
++// separator, so Windows drive letters and directories containing spaces remain
++// individual arguments.
++func linkSearchFlags() []string {
++	var flags []string
++	for _, dir := range filepath.SplitList(os.Getenv("NOLANG_LINK_DIRS")) {
++		if dir = strings.TrimSpace(dir); dir != "" {
++			flags = append(flags, "-L"+dir)
++		}
++	}
++	return flags
++}
++
+ // buildLLVMInternal writes LLVM IR and compiles it to an executable.
+ // Default (non-verbose): a single clang/zig cc process compiles the .ll
+ // directly — opt + llc + link all happen inside clang (one spawn, minimal
+@@ -1200,6 +1219,7 @@ func buildLLVMInternal(code string, fileName string, outPath string, cc string,
+ 		for _, lib := range linkLibs {
+ 			clangArgs = append(clangArgs, "-l"+lib)
+ 		}
++		clangArgs = append(clangArgs, linkSearchFlags()...)
+ 		// Windows 平台需要連結 ws2_32（Winsock，供 net-* 內建使用）。
+ 		if isWindowsTarget {
+ 			clangArgs = append(clangArgs, "-lws2_32")
+diff --git a/src/build/builder_test.go b/src/build/builder_test.go
+index 70b41b3..2764d33 100644
+--- a/src/build/builder_test.go
++++ b/src/build/builder_test.go
+@@ -31,6 +31,19 @@ func toolAvailable(name string) bool {
+ 	return true
+ }
+ 
++func TestLinkSearchFlagsUsesPlatformPathList(t *testing.T) {
++	first := filepath.Join(t.TempDir(), "lib one")
++	second := filepath.Join(t.TempDir(), "lib two")
++	value := strings.Join([]string{"", first, "", second, ""}, string(os.PathListSeparator))
++	t.Setenv("NOLANG_LINK_DIRS", value)
++
++	want := []string{"-L" + first, "-L" + second}
++	got := linkSearchFlags()
++	if strings.Join(got, "\x00") != strings.Join(want, "\x00") {
++		t.Fatalf("linkSearchFlags() = %q, want %q", got, want)
++	}
++}
++
+ // TestBuildLLVMInternalWasiMissingSysroot 驗證：當 target 為 wasm32-wasi 且
+ // $WASI_SYSROOT 未設定時，buildLLVMInternal 應回傳包含安裝提示的清晰錯誤訊息。
+ //
+@@ -153,6 +166,9 @@ func TestZigTargetTriple(t *testing.T) {
+ 		{"wasm32-wasi", "wasm32-wasi"},
+ 		{"wasm32-unknown-wasi", "wasm32-unknown-wasi"},
+ 		{"x86_64-linux-gnu", "x86_64-linux-gnu"},
++		{"x86_64-w64-windows-gnu", "x86_64-windows-gnu"},
++		{"aarch64-w64-windows-gnu", "aarch64-windows-gnu"},
++		{"x86_64-windows-gnu", "x86_64-windows-gnu"},
+ 		{"", ""},
+ 	}
+ 	for _, c := range cases {

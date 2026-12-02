@@ -63,7 +63,7 @@ editor {
     ren renderer.renderer
 }
 
-editor.init = (mouse-enabled bool, color-mode i64) {
+editor.init = (mouse-enabled bool, color-mode i64) (self) {
     .current.new()
     .tabs.clear()
     .active = 0
@@ -106,7 +106,7 @@ editor.push-current = () {
     }
 }
 
-editor.activate = (index i64) {
+editor.activate = (index i64) (self) {
     index < 0 -> return
     index >= .tabs.len() -> return
     index == .active -> return
@@ -123,7 +123,7 @@ editor.activate = (index i64) {
     .ren.invalidate()
 }
 
-editor.add-empty = () {
+editor.add-empty = () (self) {
     .tabs.len() > 0 -> .push-current()
     fresh buffer
     fresh.new()
@@ -136,11 +136,11 @@ editor.add-empty = () {
     .ren.invalidate()
 }
 
-editor.add-path = (path str) {
+editor.add-path = (path str) (self) {
     .load-path(path, false)
 }
 
-editor.load-path = (path str, confirmed bool) {
+editor.load-path = (path str, confirmed bool) (self) {
     result file-result
     result.new()
     confirmed -> {
@@ -179,7 +179,7 @@ editor.load-path = (path str, confirmed bool) {
     .ren.invalidate()
 }
 
-editor.reload-current = () {
+editor.reload-current = () (self) {
     .current.path == '' -> {
         .message = 'current buffer has no path'
         return
@@ -208,7 +208,7 @@ editor.reload-current = () {
     .ren.invalidate()
 }
 
-editor.request-close = () {
+editor.request-close = () (self) {
     .current.dirty -> {
         .pending-close = true
         .prompt-kind = PROMPT-CONFIRM-QUIT
@@ -219,7 +219,7 @@ editor.request-close = () {
     .close-active-now()
 }
 
-editor.close-active-now = () {
+editor.close-active-now = () (self) {
     .tabs.len() <= 1 -> {
         .running = false
         return
@@ -252,7 +252,7 @@ editor.close-active-now = () {
     .ren.invalidate()
 }
 
-editor.request-save = () {
+editor.request-save = () (self) {
     .current.path == '' -> {
         .prompt-kind = PROMPT-SAVE-AS
         .prompt-label = 'Save as: '
@@ -262,7 +262,7 @@ editor.request-save = () {
     .perform-save(.current.path, false)
 }
 
-editor.perform-save = (path str, force bool) {
+editor.perform-save = (path str, force bool) (self) {
     path == '' -> {
         .message = 'save path is empty'
         return
@@ -298,7 +298,7 @@ editor.perform-save = (path str, force bool) {
     code != 0 && code != -10 -> .message = message
 }
 
-editor.find-next = () {
+editor.find-next = () (self) {
     .find-text == '' -> return
     from = arith.add(.current.cursor, 1)
     from >= .current.char-count -> from = 0
@@ -313,7 +313,7 @@ editor.find-next = () {
     .message = 'found'
 }
 
-editor.find-prev = () {
+editor.find-prev = () (self) {
     .find-text == '' -> return
     from = arith.sub(.current.cursor, .find-text.len())
     from < 0 -> from = 0
@@ -384,7 +384,7 @@ editor.prompt-display = () (text str) {
     }
 }
 
-editor.frame = () {
+editor.frame = () (self) {
     packed = terminal.size-packed(fs.STDIN-FD)
     rows = packed >> 16
     cols = packed & 65535
@@ -410,7 +410,7 @@ editor.frame = () {
     .ren.render(.current, .lay, bar, .status(), .prompt-display(), .help)
 }
 
-editor.submit-prompt = () {
+editor.submit-prompt = () (self) {
     {
         .prompt-kind == PROMPT-OPEN -> {
             path = .prompt
@@ -487,7 +487,7 @@ editor.submit-prompt = () {
     }
 }
 
-editor.run-command = (command str) {
+editor.run-command = (command str) (self) {
     parts = command.split(' ')
     action = ''
     parts[0]: {
@@ -574,7 +574,7 @@ editor.run-command = (command str) {
     }
 }
 
-editor.handle-prompt-key = (key i64, mods i64) {
+editor.handle-prompt-key = (key i64, mods i64) (self) {
     {
         (.prompt-kind == PROMPT-CONFIRM-QUIT || .prompt-kind == PROMPT-CONFIRM-OVERWRITE || .prompt-kind == PROMPT-CONFIRM-LARGE) && (key == 121 || key == 89) -> {
             .prompt = 'y'
@@ -611,7 +611,7 @@ editor.handle-prompt-key = (key i64, mods i64) {
     }
 }
 
-editor.handle-key = (key i64, mods i64) {
+editor.handle-key = (key i64, mods i64) (self) {
     .prompt-kind != PROMPT-NONE -> {
         .handle-prompt-key(key, mods)
         return
@@ -761,7 +761,7 @@ editor.handle-key = (key i64, mods i64) {
     }
 }
 
-editor.handle-mouse = (button i64, x i64, y i64, mods i64) {
+editor.handle-mouse = (button i64, x i64, y i64, mods i64) (self) {
     .mouse-enabled == false -> return
     .prompt-kind != PROMPT-NONE || .help -> return
     button == mouse.MOUSE-WHEEL-UP -> {
@@ -819,7 +819,7 @@ editor.handle-mouse = (button i64, x i64, y i64, mods i64) {
     }
 }
 
-editor.handle-event = (kind i64, key i64, mods i64, text str, button i64, x i64, y i64) {
+editor.handle-event = (kind i64, key i64, mods i64, text str, button i64, x i64, y i64) (self) {
     {
         kind == input.EVENT-KEY -> .handle-key(key, mods)
 

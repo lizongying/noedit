@@ -1,5 +1,5 @@
 .PHONY: all build test bench fmt vet
-NO ?= tmp/nolang-v0.4.41/bin/no
+NO ?= tmp/nolang-v0.4.49/bin/no
 
 all: build
 

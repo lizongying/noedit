@@ -110,7 +110,7 @@ random-model {
     tokens []str
 }
 
-random-model.next = (limit i64) (value i64) {
+random-model.next = (limit i64) (self, value i64) {
     product = arith.mul(.seed, 48271)
     reduced = product % 2147483647
     .seed = reduced: {
@@ -126,7 +126,7 @@ random-model.next = (limit i64) (value i64) {
     }
 }
 
-random-model.step = (doc buffer) {
+random-model.step = (doc buffer) (self) {
     action = .next(4)
     position = .next(arith.add(.text.len(), 1))
     action == 0 -> {

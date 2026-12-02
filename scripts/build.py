@@ -74,8 +74,8 @@ def source_version() -> str:
 def compiler_path(explicit: str | None) -> str:
     candidates = [
         explicit or os.environ.get("NO"),
-        str(ROOT / "tmp/nolang-v0.4.41/bin/no"),
-        str(ROOT / "tmp/nolang-v0.4.41/bin/no.exe"),
+        str(ROOT / "tmp/nolang-v0.4.49/bin/no"),
+        str(ROOT / "tmp/nolang-v0.4.49/bin/no.exe"),
         shutil.which("no"),
     ]
     for candidate in candidates:
@@ -87,8 +87,8 @@ def compiler_path(explicit: str | None) -> str:
 def verify_compiler(no: str) -> None:
     result = subprocess.run([no, "version"], capture_output=True, text=True, check=False)
     output = result.stdout + result.stderr
-    if result.returncode != 0 or "v0.4.41-noedit.1" not in output:
-        raise SystemExit(f"compiler must be the patched Nolang v0.4.41-noedit.1: {no}\n{output}")
+    if result.returncode != 0 or "v0.4.49-noedit.1" not in output:
+        raise SystemExit(f"compiler must be the patched Nolang v0.4.49-noedit.1: {no}\n{output}")
 
 
 def run(command: list[str], *, env: dict[str, str] | None = None, cwd: Path = ROOT) -> None:
@@ -100,7 +100,7 @@ def run(command: list[str], *, env: dict[str, str] | None = None, cwd: Path = RO
 
 def normalized_c_triple(triple: str) -> str:
     # Zig 0.17 renamed the w64 vendor spelling. The public target remains the
-    # v0.4.41 triple; only the C-driver spelling is normalized when necessary.
+    # v0.4.49 triple; only the C-driver spelling is normalized when necessary.
     if "-w64-windows-" in triple:
         return triple.replace("-w64-windows-", "-windows-", 1)
     return triple
@@ -247,7 +247,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--output", type=Path, help="single output binary")
     parser.add_argument("--output-dir", type=Path, help="directory for named release binaries")
     parser.add_argument("--version", help="release version; defaults to VERSION in main.no")
-    parser.add_argument("--no", dest="no", help="patched Nolang v0.4.41 compiler")
+    parser.add_argument("--no", dest="no", help="patched Nolang v0.4.49 compiler")
     parser.add_argument("--run", action="store_true", help="run the host binary after building")
     parser.add_argument("args", nargs=argparse.REMAINDER, help="arguments passed after --run")
     return parser.parse_args(argv)

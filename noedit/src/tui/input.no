@@ -56,7 +56,7 @@ input-parser {
     buttons []i64
 }
 
-input-parser.new = () {
+input-parser.new = () (self) {
     .pending = ''
     .paste-mode = false
     .kinds.clear()
@@ -138,7 +138,7 @@ input-parser.push-mouse = (button i64, x i64, y i64, mods i64) {
     .buttons.push(button)
 }
 
-input-parser.consume = (count i64) {
+input-parser.consume = (count i64) (self) {
     .pending = .pending.slice(count, .pending.len())
 }
 
@@ -315,7 +315,7 @@ input-parser.parse-mouse = (sequence str) {
     .push-mouse(b, x, y, mods)
 }
 
-input-parser.handle-csi = (final i64) {
+input-parser.handle-csi = (final i64) (self) {
     sequence = .pending.slice(0, arith.add(final, 1))
     sequence.starts-with(escape() - '[<') -> {
         .parse-mouse(sequence)
@@ -402,19 +402,19 @@ input-parser.handle-csi = (final i64) {
     .consume(arith.add(final, 1))
 }
 
-input-parser.feed = (chunk str) {
+input-parser.feed = (chunk str) (self) {
     .pending = .pending - chunk
     .parse()
 }
 
-input-parser.flush-escape = () {
+input-parser.flush-escape = () (self) {
     .pending == escape() -> {
         .push-key(KEY-ESC, 0)
         .pending = ''
     }
 }
 
-input-parser.parse = () {
+input-parser.parse = () (self) {
     (.pending.len() > 0 && .kinds.len() < 4096) {
         .paste-mode -> {
             marker = escape() - '[201~'

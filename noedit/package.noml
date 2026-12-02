@@ -11,7 +11,7 @@
   license: 'MIT'
   dependencies: []
   compiler: {
-    version: 'v0.4.41'
+    version: 'v0.4.49'
     link-libs: ['noedit_platform']
   }
   category: 'terminal-editor'

@@ -31,7 +31,7 @@
       <div class="sidebar-group"><p class="sidebar-title">入门</p><a href="getting-started.html">快速开始</a><a href="keybindings.html">快捷键</a></div>
       <div class="sidebar-group"><p class="sidebar-title">进阶</p><a href="safety.html">安全与限制</a></div>
       <div class="sidebar-group"><p class="sidebar-title">开发</p><a href="architecture.html">项目架构</a><a href="development.html" aria-current="page">开发与测试</a></div>
-      <div class="sidebar-footer"><a href="https://github.com/lizongying/noedit/releases/latest">最新版本 v0.1.6 ↗</a><br><a href="https://github.com/lizongying/noedit/issues">报告问题 ↗</a></div>
+      <div class="sidebar-footer"><a href="https://github.com/lizongying/noedit/releases/latest">最新版本 v0.1.7 ↗</a><br><a href="https://github.com/lizongying/noedit/issues">报告问题 ↗</a></div>
     </nav>
 
     <main id="main">
@@ -42,11 +42,11 @@
 
         <h2 id="setup">准备工具链</h2>
         <ul>
-          <li>Nolang v0.4.41 加 <code>scripts/patches/nolang-v0.4.41-ffi-pointer.patch</code>；补丁修复 FFI 指针、链接搜索目录和 Windows triple。</li>
+          <li>Nolang v0.4.49 加 <code>scripts/patches/nolang-v0.4.49-native-link.patch</code>；补丁修复链接搜索目录和 Windows triple（FFI 指针支持已随 v0.4.49 上游集成）。</li>
           <li>Linux/Windows 使用 Zig 0.16.0；macOS 使用 clang；重建补丁编译器需要 Go 1.27.3 和 LLVM 21。</li>
           <li>PTY 集成测试使用 Python 3 标准库，无第三方 Python 依赖。</li>
         </ul>
-        <p>CI 先用 <code>setup-nolang@v0.4.41</code> 获取匹配源码，再运行 <code>python3 scripts/bootstrap-nolang.py</code> 应用最小补丁，通过 <code>genstdsig</code> 与 <code>go build</code> 跨平台重建。Windows 使用 Python 标准库下载并解压同一官方源码包，避开 Git Bash <code>tar</code> 的盘符路径问题。设置 <code>NOLANG_SRC</code> 后可复现同一过程；未修复的官方二进制不能编译本项目合法的 FFI 指针代码。</p>
+        <p>CI 先用 <code>setup-nolang@v0.4.49</code> 获取匹配源码，再运行 <code>python3 scripts/bootstrap-nolang.py</code> 应用最小补丁，通过 <code>genstdsig</code> 与 <code>go build</code> 跨平台重建。Windows 使用 Python 标准库下载并解压同一官方源码包，避开 Git Bash <code>tar</code> 的盘符路径问题。设置 <code>NOLANG_SRC</code> 后可复现同一过程；未打补丁的官方二进制缺少原生库搜索目录支持，无法直接链接本项目的平台库。</p>
 
         <h2 id="commands">常用命令</h2>
         <div class="table-wrap"><table><thead><tr><th>命令</th><th>作用</th></tr></thead><tbody>
@@ -65,7 +65,7 @@
         <p><code>package.noml</code> 的 <code>compiler.link-libs</code> 只声明平台库名 <code>noedit_platform</code>。直接调用 <code>no test</code>、<code>no build</code> 或 <code>no run</code> 时，需要把构建出的静态库目录加入链接器搜索路径：</p>
         <div class="code-block"><div class="code-label">Shell</div><button class="copy-button" type="button" aria-label="复制代码"><svg class="copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg><span class="copied">已复制</span></button><pre><code>cd noedit
 NOLANG_LINK_DIRS=../tmp/build/darwin-arm64 \
-  ../tmp/nolang-v0.4.41/bin/no test</code></pre></div>
+  ../tmp/nolang-v0.4.49/bin/no test</code></pre></div>
         <p>日常验收优先使用 <code>make test</code>。<code>scripts/test.sh</code> 与 <code>scripts/cc.sh</code> 会自动处理静态库和链接器路径；直接构建也可使用 <code>no build -cc scripts/cc.sh ...</code>。</p>
 
         <h2 id="c-boundary">C 边界验证</h2>
@@ -104,7 +104,7 @@ python3 noedit/tests/pty/test_tui.py tmp/noedit</code></pre></div>
         </tbody></table></div>
         <p>发布流程校验产物文件名、magic bytes、AST zip 与 SHA-256，并通过 <code>-ld-VERSION</code> 注入版本。本地复现：</p>
         <div class="code-block"><div class="code-label">发布构建</div><button class="copy-button" type="button" aria-label="复制代码"><svg class="copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg><span class="copied">已复制</span></button><pre><code>python3 scripts/build.py --targets linux/amd64,linux/arm64,darwin/amd64,darwin/arm64,windows/amd64,windows/arm64 \
-  --version 0.1.6 --output-dir dist
+  --version 0.1.7 --output-dir dist
 no pack -o dist/noedit-ast.zip noedit</code></pre></div>
 
         <h2 id="docs">文档站开发</h2>

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rebuild Nolang v0.4.41 with the noedit FFI and native-link patch."""
+"""Rebuild Nolang v0.4.49 with the noedit native-link patch."""
 
 from __future__ import annotations
 
@@ -13,8 +13,8 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PATCH = ROOT / "scripts/patches/nolang-v0.4.41-ffi-pointer.patch"
-NOLANG_VERSION = "0.4.41"
+PATCH = ROOT / "scripts/patches/nolang-v0.4.49-native-link.patch"
+NOLANG_VERSION = "0.4.49"
 SOURCE_URL = (
     "https://github.com/lizongying/nolang/archive/refs/tags/"
     f"v{NOLANG_VERSION}.tar.gz"
@@ -54,9 +54,9 @@ def main() -> int:
     source = nolang_source()
     upstream_root = source.parent
     # The setup action caches its extracted source. Patch a private copy so
-    # repeated jobs and cache hits always start from pristine v0.4.41.
+    # repeated jobs and cache hits always start from pristine v0.4.49.
     (ROOT / "tmp").mkdir(parents=True, exist_ok=True)
-    source_root = Path(tempfile.mkdtemp(prefix="nolang-v041-", dir=ROOT / "tmp"))
+    source_root = Path(tempfile.mkdtemp(prefix="nolang-v049-", dir=ROOT / "tmp"))
     # Explicitly point git at a non-existent private .git directory. This
     # prevents parent-repository discovery on every host without relying on
     # platform-specific GIT_CEILING_DIRECTORIES path-list syntax.
@@ -101,7 +101,7 @@ def main() -> int:
     compiler = source_root / "bin" / ("no.exe" if os.name == "nt" else "no")
     compiler.parent.mkdir(parents=True, exist_ok=True)
     ldflags = (
-        "-s -w -X main.version=v0.4.41-noedit.1 -X main.buildDate=0 "
+        "-s -w -X main.version=v0.4.49-noedit.1 -X main.buildDate=0 "
         f"-X github.com/lizongying/nolang/checker.StdSigKey={std_key}"
     )
     checked(
@@ -111,7 +111,7 @@ def main() -> int:
     if not compiler.is_file():
         raise SystemExit(f"patched compiler missing: {compiler}")
     version = subprocess.run([str(compiler), "version"], capture_output=True, text=True, check=True)
-    if "v0.4.41-noedit.1" not in version.stdout + version.stderr:
+    if "v0.4.49-noedit.1" not in version.stdout + version.stderr:
         raise SystemExit(f"unexpected patched compiler version: {version.stdout}{version.stderr}")
     smoke = ROOT / "tmp" / "bootstrap-ffi-smoke.no"
     smoke.write_text(
@@ -143,7 +143,7 @@ def main() -> int:
             "patched compiler FFI smoke failed:\n"
             + smoke_result.stdout + smoke_result.stderr
         )
-    destination = ROOT / "tmp/nolang-v0.4.41/bin" / compiler.name
+    destination = ROOT / "tmp/nolang-v0.4.49/bin" / compiler.name
     destination.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(compiler, destination)
     if os.environ.get("GITHUB_ENV"):

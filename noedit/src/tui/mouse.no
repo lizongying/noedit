@@ -18,7 +18,7 @@ mouse-state {
     count i64
 }
 
-mouse-state.new = () {
+mouse-state.new = () (self) {
     .last-button = -1
     .last-x = -1
     .last-y = -1
@@ -26,7 +26,7 @@ mouse-state.new = () {
     .count = 0
 }
 
-mouse-state.click-count = (button i64, x i64, y i64, now i64) (count i64) {
+mouse-state.click-count = (button i64, x i64, y i64, now i64) (self, count i64) {
     {
         button == MOUSE-LEFT && button == .last-button && x == .last-x && y == .last-y && arith.sub(now, .last-time) <= 350 -> {
             .count = arith.add(.count, 1)

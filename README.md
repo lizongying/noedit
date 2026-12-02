@@ -4,7 +4,7 @@
 [![Docs](https://img.shields.io/badge/docs-GitHub%20Pages-147a47)](https://lizongying.github.io/noedit/)
 [![nohub](https://img.shields.io/badge/nohub-noedit-147a47)](https://lizongying.github.io/nohub/?package=noedit:latest@github.com/lizongying/noedit)
 
-noedit 是一个基于 Nolang 的现代终端 TUI 编辑器。它对标 micro，采用非模态交互，键盘为主、鼠标为辅，可在本地终端和 SSH 会话中直接运行。
+noedit 是一个基于 Nolang 的现代终端 TUI 编辑器。它采用非模态交互，键盘为主、鼠标为辅，可在本地终端和 SSH 会话中直接运行。
 
 支持 macOS、Linux 和 Windows 原生控制台的 UTF-8 终端，不提供 GUI、内嵌 SSH/SFTP 或内嵌终端。
 
@@ -39,7 +39,7 @@ no add noedit:latest@github.com/lizongying/noedit
 
 ## 构建
 
-需要 Nolang `v0.4.41` 加仓库内的最小 FFI/链接补丁，以及 C 编译器。Linux/Windows 使用 Zig 0.16.0，macOS 使用 clang。先运行 `python3 scripts/bootstrap-nolang.py`：默认用 Python 标准库下载官方 v0.4.41 源码，也可设置 `NOLANG_SRC` 指向本地源码的 `src`；或设置 `NO` 指向已打补丁的编译器。
+需要 Nolang `v0.4.49` 加仓库内的最小链接补丁，以及 C 编译器。Linux/Windows 使用 Zig 0.16.0，macOS 使用 clang。先运行 `python3 scripts/bootstrap-nolang.py`：默认用 Python 标准库下载官方 v0.4.49 源码，也可设置 `NOLANG_SRC` 指向本地源码的 `src`；或设置 `NO` 指向已打补丁的编译器。
 
 ```sh
 make build
@@ -61,7 +61,7 @@ sh scripts/dev.sh --help
 ```sh
 NO=/path/to/patched-no python3 scripts/build.py --targets \
   linux/amd64,linux/arm64,darwin/amd64,darwin/arm64,windows/amd64,windows/arm64 \
-  --version 0.1.6 --output-dir dist
+  --version 0.1.7 --output-dir dist
 no pack -o dist/noedit-ast.zip noedit
 ```
 
@@ -162,7 +162,7 @@ make fmt
 ```sh
 cd noedit
 NOLANG_LINK_DIRS=../tmp/build/darwin-arm64${NOLANG_LINK_DIRS:+:$NOLANG_LINK_DIRS} \
-  ../tmp/nolang-v0.4.41/bin/no test
+  ../tmp/nolang-v0.4.49/bin/no test
 ```
 
 `scripts/test.sh` 和 `scripts/cc.sh` 会自动处理该路径，日常验收优先使用 `make test`；直接构建也可使用 `no build -cc scripts/cc.sh ...`。

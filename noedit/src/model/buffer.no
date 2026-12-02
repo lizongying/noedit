@@ -89,7 +89,7 @@ buffer {
     line-byte-starts []i64
 }
 
-buffer.new = () {
+buffer.new = () (self) {
     .text = ''
     .text-valid = true
     .char-count = 0
@@ -119,7 +119,7 @@ buffer.new = () {
     .has-file-info = false
 }
 
-buffer.load-text = (text str) {
+buffer.load-text = (text str) (self) {
     .text = text
     .text-valid = true
     .source-text = text
@@ -168,7 +168,7 @@ parsed-text.parse = (text str) {
     }
 }
 
-buffer.parse-text = (text str) {
+buffer.parse-text = (text str) (self) {
     .lines.clear()
     .line-ready.clear()
     .line-lengths.clear()
@@ -246,7 +246,7 @@ buffer.rebuild-starts = () {
     }
 }
 
-buffer.materialize = () (text str) {
+buffer.materialize = () (self, text str) {
     .text-valid -> {
         text = .text
         return
@@ -264,7 +264,7 @@ buffer.materialize = () (text str) {
     text = .text
 }
 
-buffer.clamp = () {
+buffer.clamp = () (self) {
     n = .char-count
     .cursor < 0 -> .cursor = 0
     .cursor > n -> .cursor = n
@@ -272,7 +272,7 @@ buffer.clamp = () {
     .anchor > n -> .anchor = n
 }
 
-buffer.selection = () (start i64, end i64) {
+buffer.selection = () (self, start i64, end i64) {
     .clamp()
     start = .cursor
     end = .anchor
@@ -283,7 +283,7 @@ buffer.selection = () (start i64, end i64) {
     }
 }
 
-buffer.has-selection = () (yes bool) {
+buffer.has-selection = () (self, yes bool) {
     .clamp()
     yes = .cursor != .anchor
 }
@@ -307,7 +307,7 @@ buffer.line-at = (offset i64) (line i64) {
     line = low
 }
 
-buffer.line-col = () (line i64, col i64) {
+buffer.line-col = () (self, line i64, col i64) {
     .clamp()
     line = .line-at(.cursor)
     col = .line-starts[line]: {
@@ -397,7 +397,7 @@ buffer.offset-from-line-col = (line i64, col i64) (offset i64) {
     offset = arith.add(offset, col)
 }
 
-buffer.move-left = () {
+buffer.move-left = () (self) {
     .clamp()
     .has-selection() -> {
         start, end = .selection()
@@ -416,7 +416,7 @@ buffer.move-left = () {
     .anchor = .cursor
 }
 
-buffer.move-right = () {
+buffer.move-right = () (self) {
     .clamp()
     .has-selection() -> {
         start, end = .selection()
@@ -438,7 +438,7 @@ buffer.move-right = () {
     .anchor = .cursor
 }
 
-buffer.move-up = () {
+buffer.move-up = () (self) {
     line, col = .line-col()
     line > 0 -> {
         line = arith.sub(line, 1)
@@ -447,7 +447,7 @@ buffer.move-up = () {
     .anchor = .cursor
 }
 
-buffer.move-down = () {
+buffer.move-down = () (self) {
     line, col = .line-col()
     line < arith.sub(.line-count(), 1) -> {
         line = arith.add(line, 1)
@@ -456,20 +456,20 @@ buffer.move-down = () {
     .anchor = .cursor
 }
 
-buffer.move-home = () {
+buffer.move-home = () (self) {
     line, col = .line-col()
     .cursor = .offset-from-line-col(line, 0)
     .anchor = .cursor
 }
 
-buffer.move-end = () {
+buffer.move-end = () (self) {
     line, col = .line-col()
     len = .line-length(line)
     .cursor = .offset-from-line-col(line, len)
     .anchor = .cursor
 }
 
-buffer.select-left = () {
+buffer.select-left = () (self) {
     .has-selection() == false -> .anchor = .cursor
     .cursor > 0 -> {
         line, col = .line-col()
@@ -481,7 +481,7 @@ buffer.select-left = () {
     }
 }
 
-buffer.select-right = () {
+buffer.select-right = () (self) {
     .has-selection() == false -> .anchor = .cursor
     .cursor < .char-count -> {
         line, col = .line-col()
@@ -496,7 +496,7 @@ buffer.select-right = () {
     }
 }
 
-buffer.select-up = () {
+buffer.select-up = () (self) {
     .has-selection() == false -> .anchor = .cursor
     line, col = .line-col()
     line > 0 -> {
@@ -505,7 +505,7 @@ buffer.select-up = () {
     .cursor = .offset-from-line-col(line, col)
 }
 
-buffer.select-down = () {
+buffer.select-down = () (self) {
     .has-selection() == false -> .anchor = .cursor
     line, col = .line-col()
     line < arith.sub(.line-count(), 1) -> {
@@ -514,30 +514,30 @@ buffer.select-down = () {
     .cursor = .offset-from-line-col(line, col)
 }
 
-buffer.select-home = () {
+buffer.select-home = () (self) {
     .has-selection() == false -> .anchor = .cursor
     line, col = .line-col()
     .cursor = .offset-from-line-col(line, 0)
 }
 
-buffer.select-end = () {
+buffer.select-end = () (self) {
     .has-selection() == false -> .anchor = .cursor
     line, col = .line-col()
     len = .line-length(line)
     .cursor = .offset-from-line-col(line, len)
 }
 
-buffer.select-all = () {
+buffer.select-all = () (self) {
     .anchor = 0
     .cursor = .char-count
 }
 
-buffer.selected-text = () (text str) {
+buffer.selected-text = () (self, text str) {
     start, end = .selection()
     text = .materialize().slice(start, end)
 }
 
-buffer.record = (start i64, end i64, old str, new str, kind i64) {
+buffer.record = (start i64, end i64, old str, new str, kind i64) (self) {
     .redo-bytes > 0 -> .history-bytes = arith.sub(.history-bytes, .redo-bytes)
     .redo-start.clear()
     .redo-old.clear()
@@ -710,7 +710,7 @@ buffer.reindex-from = (from i64, segment parsed-text, base i64, delta i64) {
     }
 }
 
-buffer.apply-range = (start i64, end i64, replacement str) {
+buffer.apply-range = (start i64, end i64, replacement str) (self) {
     .clamp()
     start < 0 -> start = 0
     end > .char-count -> end = .char-count
@@ -756,7 +756,7 @@ buffer.apply-range = (start i64, end i64, replacement str) {
     .anchor = .cursor
 }
 
-buffer.replace-range = (start i64, end i64, replacement str, kind i64) {
+buffer.replace-range = (start i64, end i64, replacement str, kind i64) (self) {
     .clamp()
     start < 0 -> start = 0
     end > .char-count -> end = .char-count
@@ -773,14 +773,14 @@ buffer.replace-range = (start i64, end i64, replacement str, kind i64) {
     .version = arith.add(.version, 1)
 }
 
-buffer.insert = (text str, kind i64) {
+buffer.insert = (text str, kind i64) (self) {
     start = 0
     end = 0
     .selection(start, end)
     .replace-range(start, end, text, kind)
 }
 
-buffer.backspace = () {
+buffer.backspace = () (self) {
     start, end = .selection()
     start != end -> {
         .replace-range(start, end, '', 2)
@@ -796,7 +796,7 @@ buffer.backspace = () {
     }
 }
 
-buffer.delete = () {
+buffer.delete = () (self) {
     start, end = .selection()
     start != end -> {
         .replace-range(start, end, '', 3)
@@ -815,7 +815,7 @@ buffer.delete = () {
     }
 }
 
-buffer.undo = () (changed bool) {
+buffer.undo = () (self, changed bool) {
     changed = false
     start = 0
     kind = 0
@@ -846,7 +846,7 @@ buffer.undo = () (changed bool) {
     }
 }
 
-buffer.redo = () (changed bool) {
+buffer.redo = () (self, changed bool) {
     changed = false
     start = 0
     kind = 0
@@ -877,16 +877,16 @@ buffer.redo = () (changed bool) {
     }
 }
 
-buffer.mark-saved = () {
+buffer.mark-saved = () (self) {
     .dirty = false
     .saved-version = .version
 }
 
-buffer.set-path = (path str) {
+buffer.set-path = (path str) (self) {
     .path = path
 }
 
-buffer.capture-file-info = () {
+buffer.capture-file-info = () (self) {
     .path == '' -> return
     .file-mode = terminal.stat-field(.path, 0)
     .file-size = terminal.stat-field(.path, 1)
@@ -940,7 +940,7 @@ buffer.external-changed = () (changed bool) {
     terminal.hash-file(.path) != .file-hash -> changed = true
 }
 
-buffer.find = (needle str, from i64, case-sensitive bool) (pos i64) {
+buffer.find = (needle str, from i64, case-sensitive bool) (self, pos i64) {
     pos = -1
     needle == '' -> return
     source = .materialize()
@@ -950,7 +950,7 @@ buffer.find = (needle str, from i64, case-sensitive bool) (pos i64) {
     }
 }
 
-buffer.replace-all = (needle str, replacement str, case-sensitive bool) (count i64) {
+buffer.replace-all = (needle str, replacement str, case-sensitive bool) (self, count i64) {
     count = 0
     needle == '' -> return
     searchable = .materialize()

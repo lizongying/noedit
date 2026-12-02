@@ -21,7 +21,7 @@ layout {
     scroll i64
 }
 
-layout.new = () {
+layout.new = () (self) {
     .rows.clear()
     .cols.clear()
     .width = 0
@@ -58,7 +58,7 @@ layout.digits = (value i64) (count i64) {
     value >= 1000000000000000000 -> count = 19
 }
 
-layout.push-row = (start i64, end i64, line i64, text str) {
+layout.push-row = (start i64, end i64, line i64, text str) (self) {
     .built >= .top && .rows.len() < .height -> {
         .rows.push(start)
         .cols.push(end)
@@ -68,7 +68,7 @@ layout.push-row = (start i64, end i64, line i64, text str) {
     .built = arith.add(.built, 1)
 }
 
-layout.build = (doc buffer, rows i64, cols i64, top i64, wrap bool, numbers bool, scroll i64) {
+layout.build = (doc buffer, rows i64, cols i64, top i64, wrap bool, numbers bool, scroll i64) (self) {
     .rows.clear()
     .cols.clear()
     .row-texts.clear()
@@ -228,7 +228,7 @@ layout.offset-at = (doc buffer, x i64, y i64) (offset i64) {
     }
 }
 
-layout.ensure-visible = (doc buffer, top i64) (new-top i64) {
+layout.ensure-visible = (doc buffer, top i64) (self, new-top i64) {
     new-top = top
     cursor-line = 0
     col = 0

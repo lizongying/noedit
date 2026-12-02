@@ -13,7 +13,7 @@ renderer {
     color-mode i64
 }
 
-renderer.new = () {
+renderer.new = () (self) {
     .lines.clear()
     .previous.clear()
     .full = true
@@ -163,7 +163,7 @@ renderer.editor-line = (doc buffer, lay layout, row i64) (line str) {
     shown < lay.text-width -> line = line - repeat(' ', arith.sub(lay.text-width, shown))
 }
 
-renderer.render = (doc buffer, lay layout, tabbar str, status str, prompt str, help bool) {
+renderer.render = (doc buffer, lay layout, tabbar str, status str, prompt str, help bool) (self) {
     tabbar = unicode.sanitize(tabbar)
     status = unicode.sanitize(status)
     prompt = unicode.sanitize(prompt)
@@ -280,6 +280,6 @@ renderer.render = (doc buffer, lay layout, tabbar str, status str, prompt str, h
     }
 }
 
-renderer.invalidate = () {
+renderer.invalidate = () (self) {
     .full = true
 }

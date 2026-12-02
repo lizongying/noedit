@@ -31,7 +31,7 @@ def main() -> int:
         raise SystemExit(f"tag {tag} does not match noedit/main.no VERSION")
     package = (ROOT / "noedit/package.noml").read_text(encoding="utf-8")
     if not re.search(r"version:\s*'v0\.4\.41'", package):
-        raise SystemExit("package.noml must use compiler v0.4.41")
+        raise SystemExit("package.noml must use compiler v0.4.49")
     if git("cat-file", "-t", tag) != "tag":
         raise SystemExit(f"{tag} is not an annotated tag")
     if tag == "v0.1.0":

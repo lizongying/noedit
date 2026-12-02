@@ -33,7 +33,7 @@ def run_checked(command: list[str], *, env: dict[str, str] | None = None, timeou
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", type=Path, help="already-built native binary; otherwise build the host")
-    parser.add_argument("--no", dest="no", help="patched Nolang v0.4.41 compiler")
+    parser.add_argument("--no", dest="no", help="patched Nolang v0.4.49 compiler")
     parser.add_argument("--version", help="expected application version")
     options = parser.parse_args(sys.argv[1:] if argv is None else argv)
     version = options.version or source_version()
