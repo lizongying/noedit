@@ -129,16 +129,11 @@ def main() -> int:
     smoke_env["NOLANG_AST_CACHE_OFF"] = "1"
     smoke_cc = "/usr/bin/clang" if sys.platform == "darwin" else "zig" if os.name == "nt" else "clang"
     smoke_binary = ROOT / "tmp" / ("bootstrap-ffi-smoke.exe" if os.name == "nt" else "bootstrap-ffi-smoke")
-    smoke_cmd = [str(compiler), "build", "-cc", smoke_cc]
-    # An explicit target keeps the smoke build on the same code path as the
-    # release matrix. On Windows the host-detected triple relies on Zig's
-    # cached CRT archives (zigc.lib / compiler_rt.lib), which may be absent
-    # after a partially restored CI cache; naming the target forces Zig to
-    # materialise the correct runtime for that triple.
-    if os.name == "nt":
-        smoke_cmd += ["-target", "x86_64-w64-windows-gnu"]
-    smoke_cmd += ["-o", str(smoke_binary), str(smoke)]
-    checked(smoke_cmd, cwd=ROOT, env=smoke_env)
+    checked(
+        [str(compiler), "build", "-cc", smoke_cc, "-o", str(smoke_binary), str(smoke)],
+        cwd=ROOT,
+        env=smoke_env,
+    )
     smoke_result = subprocess.run(
         [str(smoke_binary)], cwd=ROOT, env=smoke_env,
         capture_output=True, text=True, check=False,

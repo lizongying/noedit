@@ -111,6 +111,10 @@ jobs:
         if: matrix.zig == 'true'
         with:
           version: 0.16.0
+          # A cancelled run once persisted a truncated zig cache without the
+          # Windows CRT archives (zigc.lib / compiler_rt.lib). Bump the key so
+          # this matrix never restores that incomplete cache.
+          cache-key: v0.4.49-${{ matrix.target }}
       - uses: KyleMayes/install-llvm-action@v2
         if: matrix.target != 'darwin/amd64' && !startsWith(matrix.target, 'windows/')
         with:
