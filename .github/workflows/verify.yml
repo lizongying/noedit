@@ -139,6 +139,12 @@ jobs:
         if: runner.os != 'Windows'
         run: |
           python -c 'import os, pathlib; p = pathlib.Path(os.environ["LLVM_PATH"]) / "bin"; assert p.is_dir(), p; pathlib.Path(os.environ["GITHUB_PATH"]).open("a", encoding="utf-8").write(str(p) + "\n")'
+          # install-llvm-action exports DYLD_LIBRARY_PATH pointing at its bundled
+          # libc++ (with a stray ":undefined" suffix). On macOS that makes every
+          # later node action load LLVM's libc++ and crash with ___cxa_bad_typeid.
+          # Only the llvm-config binary is needed as the toolchain sentinel, so
+          # drop the dylib search path. No-op on Linux.
+          echo "DYLD_LIBRARY_PATH=" >> "$GITHUB_ENV"
       - name: Set up Nolang
         if: runner.os != 'Windows'
         uses: lizongying/nolang/.github/actions/setup-nolang@v0.4.60
