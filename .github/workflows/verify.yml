@@ -36,11 +36,11 @@ jobs:
           version: '21.1.8'
           directory: ${{ runner.temp }}/llvm
       - name: Set up Nolang
-        uses: lizongying/nolang/.github/actions/setup-nolang@v0.4.49
+        uses: lizongying/nolang/.github/actions/setup-nolang@v0.4.60
         with:
-          version: v0.4.49
+          version: v0.4.60
           flavor: embedded
-      - name: Build patched Nolang v0.4.49
+      - name: Build patched Nolang v0.4.60
         run: python3 scripts/bootstrap-nolang.py
       - name: Pack AST package
         run: no pack -o dist/noedit-ast.zip noedit
@@ -114,7 +114,7 @@ jobs:
           # A cancelled run once persisted a truncated zig cache without the
           # Windows CRT archives (zigc.lib / compiler_rt.lib). Bump the key so
           # this matrix never restores that incomplete cache.
-          cache-key: v0.4.49-${{ matrix.target }}
+          cache-key: v0.4.60-${{ matrix.target }}
       - uses: KyleMayes/install-llvm-action@v2
         if: matrix.target != 'darwin/amd64' && !startsWith(matrix.target, 'windows/')
         with:
@@ -133,11 +133,11 @@ jobs:
           python -c 'import os, pathlib; p = pathlib.Path(os.environ["LLVM_PATH"]) / "bin"; assert p.is_dir(), p; pathlib.Path(os.environ["GITHUB_PATH"]).open("a", encoding="utf-8").write(str(p) + "\n")'
       - name: Set up Nolang
         if: runner.os != 'Windows'
-        uses: lizongying/nolang/.github/actions/setup-nolang@v0.4.49
+        uses: lizongying/nolang/.github/actions/setup-nolang@v0.4.60
         with:
-          version: v0.4.49
+          version: v0.4.60
           flavor: embedded
-      - name: Build patched Nolang v0.4.49
+      - name: Build patched Nolang v0.4.60
         run: python scripts/bootstrap-nolang.py
       - name: Build native binary
         run: python scripts/build.py --target ${{ matrix.target }} --version ${{ inputs.version }} --output dist/noedit${{ startsWith(matrix.target, 'windows/') && '.exe' || '' }}

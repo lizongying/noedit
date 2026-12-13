@@ -39,7 +39,7 @@ no add noedit:latest@github.com/lizongying/noedit
 
 ## 构建
 
-需要 Nolang `v0.4.49` 加仓库内的最小链接补丁，以及 C 编译器。Linux/Windows 使用 Zig 0.16.0，macOS 使用 clang。先运行 `python3 scripts/bootstrap-nolang.py`：默认用 Python 标准库下载官方 v0.4.49 源码，也可设置 `NOLANG_SRC` 指向本地源码的 `src`；或设置 `NO` 指向已打补丁的编译器。
+需要 Nolang `v0.4.60` 加仓库内的链接与字段逃逸补丁，以及 C 编译器。Linux/Windows 使用 Zig 0.16.0，macOS 使用 clang。先运行 `python3 scripts/bootstrap-nolang.py`：默认用 Python 标准库下载官方 v0.4.60 源码，也可设置 `NOLANG_SRC` 指向本地源码的 `src`；或设置 `NO` 指向已打补丁的编译器。
 
 ```sh
 make build
@@ -162,7 +162,7 @@ make fmt
 ```sh
 cd noedit
 NOLANG_LINK_DIRS=../tmp/build/darwin-arm64${NOLANG_LINK_DIRS:+:$NOLANG_LINK_DIRS} \
-  ../tmp/nolang-v0.4.49/bin/no test
+  ../tmp/nolang-v0.4.60/bin/no test
 ```
 
 `scripts/test.sh` 和 `scripts/cc.sh` 会自动处理该路径，日常验收优先使用 `make test`；直接构建也可使用 `no build -cc scripts/cc.sh ...`。

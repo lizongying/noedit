@@ -1,5 +1,5 @@
 diff --git a/src/build/builder.go b/src/build/builder.go
-index d9ccad5..f315dd2 100644
+index 5e431a5..55d8653 100644
 --- a/src/build/builder.go
 +++ b/src/build/builder.go
 @@ -71,12 +71,17 @@ func DetectTarget() string {
@@ -21,7 +21,7 @@ index d9ccad5..f315dd2 100644
  	if len(parts) < 2 {
  		return t
  	}
-@@ -922,6 +927,20 @@ func vprintf(sink *bytes.Buffer, format string, args ...any) {
+@@ -934,6 +939,20 @@ func vprintf(sink *bytes.Buffer, format string, args ...any) {
  // 的 IR 解析器會自動把型別化指標升級為 opaque `ptr`（opt/llc 靜默接受、無 warning），
  // 故該 toOpaquePointers 重寫層是死代碼，已於 2026-10-09 刪除——不要再加回來。
  
@@ -42,7 +42,7 @@ index d9ccad5..f315dd2 100644
  // buildLLVMInternal writes LLVM IR and compiles it to an executable.
  // Default (non-verbose): a single clang/zig cc process compiles the .ll
  // directly — opt + llc + link all happen inside clang (one spawn, minimal
-@@ -1200,6 +1219,7 @@ func buildLLVMInternal(code string, fileName string, outPath string, cc string,
+@@ -1212,6 +1231,7 @@ func buildLLVMInternal(code string, fileName string, outPath string, cc string,
  		for _, lib := range linkLibs {
  			clangArgs = append(clangArgs, "-l"+lib)
  		}
