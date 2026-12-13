@@ -88,6 +88,11 @@ jobs:
             runner: macos-15-intel
             artifact: darwin-amd64
             zig: 'false'
+            # llvm-project publishes no 21.x asset for darwin/x64. Use the
+            # newest available 20.x so llvm-config is on PATH for the patched
+            # compiler's toolchain sentinel; the IR itself is lowered by
+            # /usr/bin/clang, not by this LLVM.
+            llvm: '20.1.7'
           - target: darwin/arm64
             runner: macos-15
             artifact: darwin-arm64
@@ -119,20 +124,19 @@ jobs:
           # Windows CRT archives (zigc.lib / compiler_rt.lib). Bump the key so
           # this matrix never restores that incomplete cache.
           cache-key: v0.4.60-${{ matrix.target }}
+      # The patched compiler built by bootstrap-nolang.py is a plain `go build`
+      # (no llvm_capi tag), so CheckToolchain requires `llvm-config` on PATH.
+      # Install a prebuilt LLVM tarball on every non-Windows target. darwin/amd64
+      # pins 20.1.7 because llvm-project publishes no 21.x darwin/x64 asset;
+      # the old `brew install llvm@21` had no x86_64 macOS bottle and fell back
+      # to a multi-hour source build that stalled this job for hours.
       - uses: KyleMayes/install-llvm-action@v2
-        if: matrix.target != 'darwin/amd64' && !startsWith(matrix.target, 'windows/')
+        if: runner.os != 'Windows'
         with:
-          version: '21.1.8'
+          version: ${{ matrix.llvm || '21.1.8' }}
           directory: ${{ runner.temp }}/llvm
-      # LLVM 21 is intentionally NOT installed here. setup-nolang's embedded
-      # flavor bundles LLVM (C API + clang), and buildLLVMInternal compiles the
-      # IR in a single `clang -x ir` step, so no external opt/llc is needed.
-      # The old `brew install llvm@21` had no x86_64 macOS bottle and fell back
-      # to a multi-hour source build, which stalled the darwin/amd64 job.
-      # KyleMayes/install-llvm-action has no 21.x darwin/x64 asset either, so
-      # neither route can provide LLVM 21 on this runner — and neither is needed.
       - name: Expose LLVM tools
-        if: runner.os != 'Windows' && matrix.target != 'darwin/amd64'
+        if: runner.os != 'Windows'
         run: |
           python -c 'import os, pathlib; p = pathlib.Path(os.environ["LLVM_PATH"]) / "bin"; assert p.is_dir(), p; pathlib.Path(os.environ["GITHUB_PATH"]).open("a", encoding="utf-8").write(str(p) + "\n")'
       - name: Set up Nolang
