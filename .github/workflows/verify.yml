@@ -68,6 +68,10 @@ jobs:
   verify:
     name: Verify ${{ matrix.target }}
     runs-on: ${{ matrix.runner }}
+    # A hung toolchain step must fail fast instead of hanging until GitHub's
+    # 6h default job timeout (a stalled `brew install llvm@21` once sat for
+    # hours). Native builds here finish in ~5 min; leave a wide margin.
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -120,15 +124,15 @@ jobs:
         with:
           version: '21.1.8'
           directory: ${{ runner.temp }}/llvm
-      - name: Install LLVM 21 on macOS Intel
-        if: matrix.target == 'darwin/amd64'
-        run: |
-          brew install llvm@21
-          prefix="$(brew --prefix llvm@21)"
-          echo "LLVM_PATH=$prefix" >> "$GITHUB_ENV"
-          echo "$prefix/bin" >> "$GITHUB_PATH"
+      # LLVM 21 is intentionally NOT installed here. setup-nolang's embedded
+      # flavor bundles LLVM (C API + clang), and buildLLVMInternal compiles the
+      # IR in a single `clang -x ir` step, so no external opt/llc is needed.
+      # The old `brew install llvm@21` had no x86_64 macOS bottle and fell back
+      # to a multi-hour source build, which stalled the darwin/amd64 job.
+      # KyleMayes/install-llvm-action has no 21.x darwin/x64 asset either, so
+      # neither route can provide LLVM 21 on this runner — and neither is needed.
       - name: Expose LLVM tools
-        if: runner.os != 'Windows'
+        if: runner.os != 'Windows' && matrix.target != 'darwin/amd64'
         run: |
           python -c 'import os, pathlib; p = pathlib.Path(os.environ["LLVM_PATH"]) / "bin"; assert p.is_dir(), p; pathlib.Path(os.environ["GITHUB_PATH"]).open("a", encoding="utf-8").write(str(p) + "\n")'
       - name: Set up Nolang

@@ -17,4 +17,4 @@ jobs:
   verify:
     uses: ./.github/workflows/verify.yml
     with:
-      version: '0.1.9'
+      version: '0.1.10'
